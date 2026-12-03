@@ -1,0 +1,58 @@
+{
+ "id": "c14",
+ "page": "color",
+ "base_key": "A",
+ "why": "鞋带膨胀 12px 咬进皮革：相交处听谁的",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#1B3A5C",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "single",
+   "coverage": 11.05
+  },
+  {
+   "i": 1,
+   "part": "lace",
+   "color": "#F2F2F0",
+   "bbox": [
+    304,
+    378,
+    593,
+    570
+   ],
+   "mode": "single",
+   "coverage": 2.26
+  }
+ ],
+ "preview_s": 1.0,
+ "wall_clock_s": 77.9,
+ "n_calls": 1,
+ "prompt_chars": 7256,
+ "n_images": 13,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:51:46",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

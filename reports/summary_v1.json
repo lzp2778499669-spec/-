@@ -1,0 +1,35 @@
+{
+ "n_points": 36,
+ "n_samples": 29,
+ "n_low_info": 5,
+ "n_no_dye": 3,
+ "color": {
+  "residual": 0.455,
+  "improve": 0.501,
+  "dE_p90": 24.962,
+  "dL": -5.088,
+  "detail": 0.908
+ },
+ "fabric": {
+  "residual": 0.633,
+  "detail": 1.38,
+  "seam_continuity": 0.641
+ },
+ "low_info_ids": [
+  "c02",
+  "c12-g2",
+  "c13-g3",
+  "c18-g1",
+  "c20-g2"
+ ],
+ "no_dye_ids": [
+  "c10-g1",
+  "c14-g2",
+  "c15-g2"
+ ],
+ "c1_fit": {
+  "a": 3.69,
+  "b": -0.1615,
+  "r2": 0.462
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "id": "f04",
+ "page": "fabric",
+ "base_key": "A",
+ "why": "2 组 2 材质：皮革鞋面+网布外底，测分组不串味",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "pack": "leather_lychee_orange",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "fabric"
+  },
+  {
+   "i": 1,
+   "part": "outsole",
+   "pack": "mesh_black",
+   "bbox": [
+    538,
+    674,
+    951,
+    782
+   ],
+   "mode": "fabric"
+  }
+ ],
+ "preview_s": 1.1,
+ "wall_clock_s": 83.7,
+ "n_calls": 1,
+ "prompt_chars": 16385,
+ "n_images": 54,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:06:57",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 10,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "id": "c21",
+ "page": "color",
+ "base_key": "B",
+ "why": "白底网布深蓝：透空骨架+白底",
+ "base_size": [
+  1800,
+  2400
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "mesh",
+   "color": "#1B3A5C",
+   "bbox": [
+    291,
+    1463,
+    663,
+    1604
+   ],
+   "mode": "single",
+   "coverage": 0.26
+  }
+ ],
+ "preview_s": 1.1,
+ "wall_clock_s": 88.3,
+ "n_calls": 1,
+ "prompt_chars": 6753,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:01:56",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 28,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

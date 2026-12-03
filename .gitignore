@@ -32,3 +32,8 @@ material_kb/pbr/*/_seamless/
 !/_add_batch*.py
 !/_import_batch*.py
 !/_build_dsd_pantone.py
+
+# 采样实验的成片（169MB）：可由 base + prompt.txt + 选区重放，不入库。
+# 指标、选区、提示词、meta 全部入库（reports/*.csv、samples/*/meta.json），
+# 图片留在磁盘上供人工复核。已入库的 c01~c05 不受影响（Git 只管新增）。
+/reports/samples/**/*.png

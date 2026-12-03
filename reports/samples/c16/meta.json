@@ -1,0 +1,45 @@
+{
+ "id": "c16",
+ "page": "color",
+ "base_key": "B",
+ "why": "白底灰白鞋改近黑：边缘溢出最刺眼",
+ "base_size": [
+  1800,
+  2400
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#141414",
+   "bbox": [
+    157,
+    1170,
+    1753,
+    1869
+   ],
+   "mode": "single",
+   "coverage": 10.72
+  }
+ ],
+ "preview_s": 2.9,
+ "wall_clock_s": 100.3,
+ "n_calls": 1,
+ "prompt_chars": 6762,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:54:54",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 28,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

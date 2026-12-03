@@ -1,0 +1,44 @@
+{
+ "id": "f01",
+ "page": "fabric",
+ "base_key": "A",
+ "why": "皮革区贴荔枝纹皮革：基准",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "pack": "leather_lychee_brown",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "fabric"
+  }
+ ],
+ "preview_s": 0.9,
+ "wall_clock_s": 67.9,
+ "n_calls": 1,
+ "prompt_chars": 12026,
+ "n_images": 37,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:03:05",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 10,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

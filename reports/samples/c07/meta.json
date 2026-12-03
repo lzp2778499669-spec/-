@@ -1,0 +1,45 @@
+{
+ "id": "c07",
+ "page": "color",
+ "base_key": "A",
+ "why": "高饱和黄：色相最难，容易漂成土黄",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#E8B923",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "single",
+   "coverage": 11.05
+  }
+ ],
+ "preview_s": 0.9,
+ "wall_clock_s": 99.4,
+ "n_calls": 1,
+ "prompt_chars": 6762,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:42:50",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

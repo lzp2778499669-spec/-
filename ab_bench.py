@@ -10,8 +10,8 @@
 
 CSV 列（固定，顺序不可改）
 -------------------------
-    sample_id, page, residual, dE_p90, dL, detail, seam_continuity,
-    scale_ratio, wall_clock_s, n_calls, prompt_chars, n_images
+    sample_id, page, residual, improve, dE_p90, de_base_p90, dL, detail,
+    seam_continuity, scale_ratio, wall_clock_s, n_calls, prompt_chars, n_images
 
 指标口径
 --------
@@ -37,6 +37,15 @@ dL                mask 内 median(L*_成片 - L*_目标色)。正 = 比目标色
                   与 dE_p90 配合读：dL 大而 dE 小 = 只是亮度偏差；
                   两者都大 = 色相也错了。注意 dE_p90 是 P90，会被
                   高光/深阴影区拉高，解读时应结合 dL 与该组覆盖率。
+improve           mask 内「底图错色面积 - 成片错色面积」（同用 ΔE>10）。
+                  > 0 = 染色确实让错色面积缩小；≈ 0 = 白染；< 0 = 染坏了。
+                  【为什么必须有它】residual 单独看会把"本来就接近目标色"
+                  的样本判成好：白鞋改白只染 0.16，黑底改黑 0.076，看着漂亮
+                  其实什么都没干。improve 用底图自身当对照，假好样本会露出
+                  ≈0。C1 的 A/B 只看 residual 会被这类样本带偏。
+de_base_p90       mask 内底图到目标色的 ΔE 第 90 百分位 = 这一块「本来离目标色
+                  多远」。样本的代表性下限：这个数 < 10 的样本，任何算法都
+                  不可能有改善空间，应在选样本时剔除。
 detail            mask 内高频能量(成片) / 高频能量(底图)。1.0 = 纹理无损，
                   < 0.85 = 被抹平（糊），> 1.3 = 被过度锐化。
 seam_continuity   mask 边界环带「外侧梯度均值 / 内侧梯度均值」。仅面料页。
@@ -76,9 +85,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-COLS = ["sample_id", "page", "residual", "dE_p90", "dL", "detail",
-        "seam_continuity", "scale_ratio", "wall_clock_s", "n_calls",
-        "prompt_chars", "n_images"]
+COLS = ["sample_id", "page", "residual", "improve", "dE_p90", "de_base_p90",
+        "dL", "detail", "seam_continuity", "scale_ratio", "wall_clock_s",
+        "n_calls", "prompt_chars", "n_images"]
 
 # ---------------------------------------------------------------- 色彩空间
 
@@ -233,11 +242,20 @@ def metrics_color(base, final, mask, target_hex):
     # 与目标色的亮度偏差（不是与底图的变化量）：正 = 比目标色亮，0 = 亮度准
     dL = float(np.median((lab_f[..., 0] - lab_t[0])[mask])) if mask.any() else None
 
+    # 底图自己到目标色有多远。没有这个数，residual 会把「本来就接近目标色」
+    # 的样本判成好（白鞋改白、黑底改黑），C1 的 A/B 就会被假好样本带偏。
+    de_b = delta_e_2000(lab_b, lab_t)
+    de_base_p90 = float(np.percentile(de_b[mask], 90)) if mask.any() else None
+    base_resid = float((de_b[mask] > 10.0).mean()) if mask.any() else None
+    # improve = 错色面积减少了多少。>0 才算真的染对了；≈0 是白染；<0 是染坏了
+    improve = (base_resid - residual) if (base_resid is not None and residual is not None) else None
+
     hb = highfreq(np.asarray(_align(base, size).convert("L"), np.uint8))
     hf = highfreq(np.asarray(_align(final, size).convert("L"), np.uint8))
     detail = float(hf[mask].mean() / hb[mask].mean()) if mask.any() and hb[mask].mean() > 1e-6 else None
 
     return {"residual": residual, "dE_p90": dE_p90, "dL": dL, "detail": detail,
+            "de_base_p90": de_base_p90, "improve": improve,
             "seam_continuity": None, "scale_ratio": None}
 
 
@@ -305,7 +323,8 @@ def evaluate(s):
         m = metrics_fabric(base, final, mask)
 
     row = {"sample_id": s["id"], "page": s["page"]}
-    for k in ("residual", "dE_p90", "dL", "detail", "seam_continuity", "scale_ratio"):
+    for k in ("residual", "improve", "dE_p90", "de_base_p90", "dL", "detail",
+              "seam_continuity", "scale_ratio"):
         v = m.get(k)
         row[k] = "" if v is None else round(v, 4)
     for k in ("wall_clock_s", "n_calls", "prompt_chars", "n_images"):

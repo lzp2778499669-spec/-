@@ -51,6 +51,37 @@ except Exception:                                              # noqa: BLE001
     color_render = None
     _COLOR_ENGINE = False
 
+# ===== 色系替换 C1：TARGET 锚点亮度过度校正 =====
+# 模型按原图光照重渲染，成片会朝中间调回归 16%（拟合见 color_target.py 头部）。
+# 锚点故意朝反方向超调，让模型回归后落在目标色上。
+try:
+    import color_target
+    _C1_OK = True
+except Exception:                                              # noqa: BLE001
+    color_target = None
+    _C1_OK = False
+
+# 默认强度：0 = 关闭。
+#
+# 2026-12-03 首轮 A/B（7 条样本，reports/ab_c1.csv）结论：锚点超调不成立。
+#   c19 白中底改黑：residual 0.046 → 0.419，improve 0.953 → 0.580（大幅变差）
+#   c17 / c13：变差；c01 / c04：几乎零变化；c03 / c05：微好
+# 两个原因：
+#   ① 下游 _color_render_pass 会用色卡重新混合明度（明度权重 0.18~0.46），
+#      锚点上的改动被吃掉 —— c01/c04 变化 < 0.3 个 ΔE 就是证据；
+#   ② 锚点偏离原图越远，模型越不信任它，转而按 Figure 1 重画
+#      （c19 把锚点压到 L*16.6，成片反而到 +11.7）。
+# 真正的修法在成片后的明度配平，不在锚点。保留本开关供复现实验。
+try:
+    C1_DEFAULT = float(os.environ.get("COLOR_C1_STRENGTH", "0.0"))
+except Exception:                                              # noqa: BLE001
+    C1_DEFAULT = 0.0
+
+# 色系成片校准里「明度配平权重」的旧公式开关。
+# 1 = 退回 (|dL|-10)/22（死区 10、上限 0.85）；0 = 用新式 (|dL|-3)/6（上限 1.0）。
+# 依据：reports/sweep_correct.csv — 旧式在典型偏差 |dL|=10 处给 0，等于放弃了修正。
+_WL_LEGACY = os.environ.get("COLOR_WL_LEGACY", "0").strip() in ("1", "true", "True")
+
 try:
     import partmodel      # 部件模型：一个选区跨多个结构件时按件拆分、各自贴合
 except Exception:                                              # noqa: BLE001
@@ -92,16 +123,16 @@ IMG_CACHE_MAX = 4
 
 
 def module_tag(req) -> str:
-    """板块标记：面料填充 fabric / 色系替换 color。
+    """板块标记：面料填充 fabric / 色系替换 color / 图案替换 pattern。
 
-    两个板块在前端完全隔离，后端也不能共用同一份底图缓存 —— 相同的鞋图在
-    两个页面各自上传时，image_id 必须不同，否则缓存被另一个板块顶掉/串用。
+    三个板块在前端完全隔离，后端也不能共用同一份底图缓存 —— 相同的鞋图在
+    不同页面各自上传时，image_id 必须不同，否则缓存被另一个板块顶掉/串用。
     """
     try:
         m = str((req or {}).get("module") or "").strip().lower()
     except Exception:
         m = ""
-    return m if m in ("fabric", "color") else "fabric"
+    return m if m in ("fabric", "color", "pattern") else "fabric"
 
 
 # ===== 色系替换预览：LAB 保纹理换色 =====
@@ -623,6 +654,49 @@ F. Same shoe, same camera, same pose. Avoid a second shoe, collage, new parts or
 
 FINAL CHECK (silently, item by item): did ALL {n_regions} regions receive their OWN swatch, with no swap, blend or spill? original fabric hidden in every white area? right motif count, angle and brightness? does each fabric's weave / pebble / braid read as real surface texture in the light and shadow while EVERY sole tread, stitch, seam, eyelet and outline stays close to Figure 1 — and everything outside the mask is unchanged? all three boundary types rendered with no sticker edge?"""
 
+
+# 图案替换专用：与「换布料」不同 —— 保留原鞋面的材质/织纹/光影，只把选区内的
+# 印花/图案换掉。图案是平铺的平面印刷（不是一块新面料），不能把鞋面重做成另一种材质。
+PATTERN_DIRECT_PROMPT = """[TASK: REPLACE THE PRINTED PATTERN IN THE MARKED WHITE AREAS — ONE PASS, IMAGE EDIT]
+Figure 1 = ORIGINAL SHOE PHOTO. Use it as the guide for geometry, sole tread, stitching,
+logos, laces, camera, background, lighting, AND for the ORIGINAL MATERIAL of each panel.
+Figure 1 does not yet contain the target pattern — please print it onto the existing surface.
+Every region has THREE figures: a TARGET (where the pattern should go), a PATTERN swatch,
+and a MASK. The group_figures block labels each figure explicitly; trust those labels.
+{group_figures}
+
+[WHAT "PATTERN" MEANS HERE]
+The swatch is a FLAT decorative print — dots, stripes, checks, florals, geometric or
+illustrative artwork. It is NOT a replacement material. Keep the shoe panel's existing
+material exactly as Figure 1 shows it: the same leather grain / woven cells / mesh pores /
+suede nap / rubber texture, the same seams, stitches, embossing, wrinkles, folds and
+thickness. The new pattern sits ON that surface like a printed / coated graphic, following
+the panel's curvature and its existing light and shadow.
+Avoid turning the panel into a different fabric, adding pile/weave relief that is not in
+Figure 1, or flattening the material into a plain colour block.
+
+[HOW TO EXECUTE]
+1. For each region, fill ONLY its WHITE mask pixels with that region's pattern swatch.
+   Tile it at the scale and rotation given in the placement order. The TARGET figure
+   already shows the intended density, angle and placement — take its motif size and
+   spacing as the reference. Keep BLACK pixels identical to Figure 1.
+2. Keep the panel's original material visible THROUGH the print: pores, grain, weave,
+   stitching and embossing stay readable; the print darkens in creases and recesses and
+   lightens where the studio light hits, exactly like Figure 1's surface.
+3. Preserve every highlight and shadow from Figure 1. The pattern takes the panel's light;
+   do not relight, do not add a broad white sheen, do not paint a coloured halo.
+4. Render the boundary naturally: carry the pattern right up to the mask edge with the
+   panel's own seam / contact shadow. Avoid bare rims, sticker outlines, halos or gaps.
+5. Multi-region isolation: each region uses ONLY its own pattern swatch; never copy one
+   region's pattern into another, never average or swap them.
+6. Same shoe, same camera, same pose. No second shoe, no collage, no new parts.
+
+{hard_lock}
+
+FINAL CHECK (silently): did every one of the {n_regions} regions receive its own pattern
+inside the white mask, at the requested scale/rotation, while the original material,
+stitching, seams and lighting stayed as Figure 1 — and every pixel outside the mask is
+unchanged?"""
 
 # 色系替换专用：与面料替换「换布料」不同，这里只改颜色/渐变，材质纹理与结构必须原样保留。
 # 逐组三图（TARGET 锚点 + COLOR CARD 色卡 + MASK）与权重直传一致，只换提示语义。
@@ -1344,10 +1418,38 @@ def _per_group_anchor(base: Image.Image, preview: Image.Image | None,
     return Image.fromarray(np.uint8(np.clip(out, 0, 255)), mode="RGB")
 
 
+def _c1_card_L(swatch: Image.Image) -> float:
+    """色卡的平均明度。渐变卡取整张均值 —— C1 只需要「这块布整体有多亮」。"""
+    arr = np.asarray(swatch.convert("RGB"), np.float32) / 255.0
+    return float(color_render.rgb2lab(arr)[..., 0].mean())
+
+
+def _c1_grade_anchor(lit: Image.Image, base: Image.Image, gm: np.ndarray,
+                     swatch: Image.Image | None, strength: float) -> Image.Image:
+    """C1：把锚点的整体明度朝「目标 + 反向超调」推。
+
+    只在锚点上做。色卡的色相/彩度、原图的光照结构都不动，所以这一步不会
+    改变「染成什么色」，只改变「模型看到的这块有多亮」。
+    """
+    if not _C1_OK or strength <= 0 or swatch is None or gm is None or not gm.any():
+        return lit
+    try:
+        L_t = _c1_card_L(swatch)
+        out = color_target.c1_grade(lit, base, gm, L_t, strength)
+        sys.stderr.write(
+            f"  [C1] 锚点明度校正 ×{strength:.2f}：目标 L*={L_t:.1f} → "
+            f"锚点 L*={color_target.target_anchor_L(L_t, strength):.1f}\n")
+        return out
+    except Exception as e:                                     # noqa: BLE001
+        sys.stderr.write(f"  [C1] 亮度校正失败（用原锚点）: {type(e).__name__}: {e}\n")
+        return lit
+
+
 def _color_anchor_with_ring(base: Image.Image, preview: Image.Image | None,
                             gm: np.ndarray, egm: np.ndarray | None,
                             swatch: Image.Image | None, ring_px: int = 12,
-                            preset: dict | None = None, name: str = "") -> Image.Image:
+                            preset: dict | None = None, name: str = "",
+                            c1: float = 0.0) -> Image.Image:
     """色系模式专用 TARGET 锚点。
 
     两种做法（2026-12-01 换代）：
@@ -1366,6 +1468,9 @@ def _color_anchor_with_ring(base: Image.Image, preview: Image.Image | None,
             lit, _meta = color_render.recolor(base, [{
                 "mask": gm, "card": swatch, "preset": preset,
                 "seed": _stable_seed(name or "color", 5)}])
+            # C1：在物理换色之上做亮度超调。必须放在这里 —— 后面的缓冲圈
+            # 混合、选区外回填都要以校正后的锚点为准，否则边界会露出两套明度。
+            lit = _c1_grade_anchor(lit, base, gm, swatch, c1)
             lit_arr = np.asarray(lit).astype(np.float32)
             base_arr = np.asarray(base.convert("RGB")).astype(np.float32)
             out = lit_arr.copy()
@@ -2719,14 +2824,20 @@ def _color_render_pass(out: Image.Image, base: Image.Image, groups: list,
         if out.size != (W, H):
             out = out.resize((W, H), Image.LANCZOS)
         items, info = [], []
+        # 面积极小的选区不参与校准：几十~几千像素的统计量本身不稳（实测 c21 的
+        # 网布条只占 0.3%，同一块区域两种量法能差 18 个 L*），照它给的权重去平移
+        # 会把区域推得更偏。小于 0.2% 画面就不碰，交给 AI 原样。
+        _min_area = max(512, int(W * H * 0.002))
         for g in groups:
             if g.get("color_physics") is False:
                 continue
             gm = g.get("_color_gm")
             if gm is None:
                 gm, area, _ = _group_mask(base, g)
-                if gm is None or area < 64:
+                if gm is None or area < _min_area:
                     continue
+            elif int(np.count_nonzero(gm)) < _min_area:
+                continue
             card = Handler._decode_image(g.get("fabric") or "")
             if card is None:
                 continue
@@ -2741,8 +2852,20 @@ def _color_render_pass(out: Image.Image, base: Image.Image, groups: list,
             # 色偏多少算「要修」：ΔE 6 以内是正常渲染差异，26 以上基本是染错色
             wc = float(np.clip((de - 6.0) / 20.0, 0.0, 1.0))
             # 明暗整体跑偏（浅色被染深 / 深色被提亮成粉彩）：只看「整体」偏移，
-            # 局部明暗是 AI 的本事，不能碰
-            wl = float(np.clip((abs(dL) - 10.0) / 22.0, 0.0, 0.85))
+            # 局部明暗是 AI 的本事，不能碰。
+            #
+            # 2026-12-03 改：旧式 (|dL|-10)/22 的死区太大 —— 29 条样本实测成片
+            # dL 中位恰好 -10，旧式在那里给 0，等于把「系统性偏暗」判成「不用修」。
+            # 离线扫描（reports/sweep_correct.csv，27 个色系点，同一批成片重放）：
+            #   死区10/斜率22 → residual 0.417  dE_p90 21.6  dL -5.3
+            #   死区 3/斜率 6 → residual 0.309  dE_p90 18.5  dL -1.1  （detail 1.03）
+            # 只做平移不改对比关系，所以纹理没有被抹平；扫描也确认再补第二遍会
+            # 过冲（residual 回升到 0.39），一遍到底即可。
+            # 想退回旧行为：COLOR_WL_LEGACY=1。
+            if _WL_LEGACY:
+                wl = float(np.clip((abs(dL) - 10.0) / 22.0, 0.0, 0.85))
+            else:
+                wl = float(np.clip((abs(dL) - 3.0) / 6.0, 0.0, 1.0))
             # 细节补到原图的 75% 就够，补满会显得「过锐」
             wd = float(np.clip((0.75 - float(flat["grad_ratio"])) / 0.45, 0.0, 0.85))
             info.append({"name": g.get("name"), "class": preset.get("class"),
@@ -3667,6 +3790,61 @@ def _control_lock_block(base: Image.Image, groups: list[dict]) -> str:
         "  Absolute anchor: COUNT the motifs visible inside the area in Figure 1 and keep the\n"
         "  SAME count and spacing in your result — do not add, remove or enlarge them."
     )
+
+
+def _pattern_build_order(base: Image.Image, groups: list[dict],
+                         fig_map: list[int],
+                         mask_map: list[int] | None = None,
+                         anchor_map: list[int] | None = None) -> str:
+    """图案替换施工单：逐组写死图案 Figure 编号 + 平铺数值。
+
+    与面料施工单的区别：这里不描述「目标材质」，只要求把图案平铺到原材质表面。
+    数值直接来自编辑器滑块（scale / rot / bright / mode），模型按此执行。
+    """
+    W, H = base.size
+    total = max(1, W * H)
+    lines = ["PATTERN PLACEMENT ORDER (apply exactly, one region at a time):"]
+    for i, g in enumerate(groups):
+        fig = fig_map[i] if i < len(fig_map) else 2 + i
+        name = g.get("name") or f"region {i + 1}"
+        gm, area, (x0, y0, x1, y1) = _group_mask(base, g)
+        sc = _numv(g, "scale", 1.0)
+        rot = _numv(g, "rot", 0.0)
+        br = _numv(g, "bright", 1.0)
+        op = _numv(g, "opacity", 1.0)
+        mode = g.get("mode") or "repeat"
+        head = f'  Region "{name}"'
+        if anchor_map and i < len(anchor_map) and anchor_map[i]:
+            head += f" [TARGET Figure {anchor_map[i]}]"
+        head += f" <- pattern Figure {fig}"
+        if mask_map and i < len(mask_map) and mask_map[i]:
+            head += f", mask Figure {mask_map[i]}"
+        if area:
+            head += (f" (white mask x {100*x0/W:.0f}-{100*x1/W:.0f}%, "
+                     f"y {100*y0/H:.0f}-{100*y1/H:.0f}%, {100*area/total:.1f}% of frame)")
+        lines.append(head + ":")
+        lines.append(
+            f"    PATTERN = Figure {fig}. Tile this exact artwork inside the white mask; "
+            f"layout = {mode}. Use its colours and motifs exactly, never a similar pattern.")
+        lines.append(
+            f"    SCALE = x{sc:.3f} relative to Figure {fig}'s own pixels. The TARGET figure "
+            f"already shows roughly this motif size and density — match it rather than a "
+            f"'typical' print scale.")
+        lines.append(
+            f"    ROTATION = {rot:+.1f} degrees clockwise from Figure {fig}'s orientation.")
+        lines.append(
+            f"    BRIGHTNESS = x{br:.2f} applied to the print only; Figure 1's own light, "
+            f"highlights and shadows stay exactly as photographed.")
+        lines.append(
+            ("    OPACITY = 100% — the pattern fully covers the original print inside the mask."
+             if abs(op - 1.0) < 0.01 else
+             f"    OPACITY = {op*100:.0f}% — blend the pattern over the original surface at "
+             f"this strength."))
+        lines.append(
+            "    MATERIAL = keep Figure 1's original surface: same grain / weave / pores / "
+            "seams / stitching / embossing. The pattern is a flat print on top, not a new "
+            "material, and must not add pile or weave that Figure 1 does not show.")
+    return "\n".join(lines)
 
 
 def _weight_direct_lock_block(base: Image.Image, groups: list[dict],
@@ -5605,11 +5783,12 @@ class Handler(BaseHTTPRequestHandler):
         groups = self._groups(req, base.size)
         if not groups:
             log_gen_request("NO_FABRIC", t0, {"size": list(base.size)})
-            return self._json({"ok": False, "msg": "还没有填充面料"}, 400)
+            return self._json({"ok": False, "msg": "还没有填充面料或图案"}, 400)
 
         log_gen_request("START", t0, {
-            "size": list(base.size), "groups": len(groups),
+            "module": module_tag(req), "size": list(base.size), "groups": len(groups),
             "quality": req.get("quality"), "weight_direct": bool(req.get("weight_direct")),
+            "color_mode": bool(req.get("color_mode")), "pattern_mode": bool(req.get("pattern_mode")),
             "fabrics": [g.get("mat_name") or g.get("name") for g in groups],
             "body_bytes": len(raw),
         })
@@ -5620,9 +5799,9 @@ class Handler(BaseHTTPRequestHandler):
         # 严格分区：色系替换在结构上只有「权重直传 + 颜色专用提示词」这一条链路。
         # 调用方若漏了 weight_direct，绝不能掉进面料那条（_composite 会把色卡当
         # 面料平铺，两阶段还会跑 _material_physics_pass 按面料材质重打光）。
-        if req.get("color_mode") and not req.get("weight_direct"):
+        if (req.get("color_mode") or req.get("pattern_mode")) and not req.get("weight_direct"):
             sys.stderr.write(
-                "  [严格分区] color_mode 请求未带 weight_direct，强制走色系链路"
+                "  [严格分区] color/pattern_mode 请求未带 weight_direct，强制走直传链路"
                 "（面料合成/PBR/两阶段一律不参与）\n")
             req["weight_direct"] = True
         if req.get("weight_direct") and not req.get("direct"):
@@ -5845,9 +6024,17 @@ class Handler(BaseHTTPRequestHandler):
         extra = (req.get("prompt_extra") or "").strip()
         # 色系替换：只改颜色/渐变，保留原有材质纹理。走专用提示词与施工单，
         # 面料的 scale / 母题 / 材质块 / AO 全部不适用。
-        # 严格以请求标志分流：前端面料页恒传 false、色系页恒传 true，
-        # 绝不靠选区内容推断，避免两套生图互相串台。
-        color_mode = bool(req.get("color_mode"))
+        # 图案替换：保留原材质，只把印花换成目标图案；复用面料平铺锚点，但提示词独立。
+        # 严格以请求标志分流：三个页面各传自己的标志，绝不靠选区内容推断。
+        pattern_mode = bool(req.get("pattern_mode"))
+        color_mode = bool(req.get("color_mode")) and not pattern_mode
+        # C1 强度：色系页独有，面料页恒 0（面料自带颜色，没有「染准」这回事）
+        c1_strength = 0.0
+        if color_mode:
+            try:
+                c1_strength = float(req.get("c1_strength", C1_DEFAULT))
+            except Exception:                                  # noqa: BLE001
+                c1_strength = C1_DEFAULT
 
         # 配置 / 模型 / 探活：与正常生图一致，内网不可达要给出明确报错。
         try:
@@ -6002,7 +6189,7 @@ class Handler(BaseHTTPRequestHandler):
                     dict(g, mask=gm), base)
                 images.append(_color_anchor_with_ring(
                     base, pv, gm, egm, fab, radius,
-                    preset=c_preset, name=nm))
+                    preset=c_preset, name=nm, c1=c1_strength))
                 # 结果挂到组对象上：valid_groups 可能少掉几组，用下标会错位
                 g["_color_cls"] = (c_cls, c_sub, c_src, c_preset)
                 g["_color_gm"] = gm
@@ -6056,6 +6243,25 @@ class Handler(BaseHTTPRequestHandler):
                     f"REGION {i + 1}/{len(groups)} \"{nm}\": {tgt} | COLOUR CARD F{sfig} = this "
                     f"region's colour only | MASK F{mfig} = white recolour, black frozen | "
                     f"MATERIAL F{mrfig} = this selection's original surface")
+            elif pattern_mode:
+                tgt = (
+                    f"Figure {afig} = TARGET for \"{nm}\": ONLY the WHITE part of Figure {mfig} "
+                    "is the target — that area already shows the pattern at the intended scale, "
+                    "angle and placement. Everything else in this figure is unchanged original "
+                    "and must be ignored."
+                ) if pv is not None else (
+                    f"Figure {afig} = ORIGINAL SHOE with \"{nm}\"'s selected area marked; "
+                    "use Figure 1 for geometry and original material."
+                )
+                fig_lines.append(
+                    f"REGION {i + 1} of {len(groups)} — \"{nm}\":\n"
+                    f"  {tgt}\n"
+                    f"  Figure {sfig} = the ONLY pattern allowed inside this region's white area. "
+                    "Print it flat onto the ORIGINAL surface; keep Figure 1's grain, weave, pores, "
+                    "seams, stitching, embossing, highlights and shadows exactly as photographed.\n"
+                    f"  Figure {mfig} = this region's MASK. WHITE = carry the pattern there; "
+                    "BLACK = freeze pixel-for-pixel. Do NOT use another region's pattern here."
+                )
             else:
                 tgt = (
                     f"Figure {afig} = TARGET for \"{nm}\": ONLY the WHITE part of Figure {mfig} "
@@ -6104,6 +6310,15 @@ class Handler(BaseHTTPRequestHandler):
             ).replace("{hard_lock}", hard_lock
             ).replace("{n_regions}", str(len(groups)))
             material_block = ""        # 色系只改颜色，不触发面料材质物理描述
+        elif pattern_mode:
+            hard_lock = _pattern_build_order(
+                base, groups, fig_map, mask_map=mask_map, anchor_map=anchor_map)
+            prompt = PATTERN_DIRECT_PROMPT.replace(
+                "{group_figures}", "\n".join(fig_lines)
+            ).replace("{hard_lock}", hard_lock
+            ).replace("{n_regions}", str(len(groups)))
+            # 图案是印花，不按「目标面料」做材质物理重绘
+            material_block = ""
         else:
             hard_lock = _weight_direct_lock_block(
                 base, groups, fig_map, mask_map=mask_map, anchor_map=anchor_map,
@@ -6121,7 +6336,7 @@ class Handler(BaseHTTPRequestHandler):
         n_relief = sum(1 for x in relief_map if x)
         n_matref = sum(1 for x in matref_map if x)
         sys.stderr.write(
-            f"  [{'色系直传' if color_mode else '权重直传'}] 原图 {W}×{H} + {len(groups)} 组逐组配对"
+            f"  [{'色系直传' if color_mode else ('图案直传' if pattern_mode else '权重直传')}] 原图 {W}×{H} + {len(groups)} 组逐组配对"
             f"（共 {len(images) - 1} 张参考图"
             f"{'，含前端目标锚点' if pv is not None else '，无前端锚点'}"
             f"{f'，含 {n_matref} 张选区材质参考（AI 自判）' if n_matref else ''}"
@@ -6155,7 +6370,7 @@ class Handler(BaseHTTPRequestHandler):
                 "module": module_tag(req), "size": list(base.size),
                 "groups": len(groups), "quality": quality, "timeout": timeout,
                 "images": len(images), "prompt_chars": len(prompt),
-                "color_mode": color_mode,
+                "color_mode": color_mode, "pattern_mode": pattern_mode,
             })
             log_gen_request("GEN_FAIL", t0, {
                 "size": list(base.size), "groups": len(groups),
@@ -6428,6 +6643,9 @@ class Handler(BaseHTTPRequestHandler):
                     "aspect_ratio": info.get("aspect_ratio")},
             "pipeline": "weight_direct",
             "color_mode": color_mode,
+            "pattern_mode": pattern_mode,
+            "c1": {"strength": round(c1_strength, 2),
+                   "fit": "L_final = 0.84 × L_target + 3.7"},
             "texture_lock": lock_meta,
             "expand": {"enabled": bool(used_radius), "radius_px": int(used_radius),
                        "baseline": "short_side_1pct_clamped_6_12"},

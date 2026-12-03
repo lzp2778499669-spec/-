@@ -1,0 +1,44 @@
+{
+ "id": "f03",
+ "page": "fabric",
+ "base_key": "A",
+ "why": "同一选区换透空网布：最难的一档",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "pack": "mesh_white",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "fabric"
+  }
+ ],
+ "preview_s": 0.9,
+ "wall_clock_s": 75.9,
+ "n_calls": 1,
+ "prompt_chars": 12416,
+ "n_images": 36,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:05:32",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 10,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

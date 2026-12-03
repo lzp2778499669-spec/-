@@ -1,0 +1,45 @@
+{
+ "id": "c06",
+ "page": "color",
+ "base_key": "A",
+ "why": "近黑：明度极值，模型最爱留高光",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#141414",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "single",
+   "coverage": 11.05
+  }
+ ],
+ "preview_s": 0.9,
+ "wall_clock_s": 82.1,
+ "n_calls": 1,
+ "prompt_chars": 6762,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:40:37",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "id": "c11",
+ "page": "color",
+ "base_key": "A",
+ "why": "内衬：被皮革包住的小区域，残留高发",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "lining",
+   "color": "#7A2E4A",
+   "bbox": [
+    555,
+    361,
+    872,
+    526
+   ],
+   "mode": "single",
+   "coverage": 1.29
+  }
+ ],
+ "preview_s": 0.5,
+ "wall_clock_s": 76.5,
+ "n_calls": 1,
+ "prompt_chars": 6759,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:48:02",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

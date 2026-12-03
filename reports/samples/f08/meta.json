@@ -1,0 +1,44 @@
+{
+ "id": "f08",
+ "page": "fabric",
+ "base_key": "A",
+ "why": "内衬贴绗缝绒面：被包住的小区域",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "lining",
+   "pack": "suede_quilt",
+   "bbox": [
+    555,
+    361,
+    872,
+    526
+   ],
+   "mode": "fabric"
+  }
+ ],
+ "preview_s": 0.5,
+ "wall_clock_s": 118.8,
+ "n_calls": 1,
+ "prompt_chars": 11679,
+ "n_images": 37,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:14:39",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 10,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

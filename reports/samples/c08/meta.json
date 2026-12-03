@@ -1,0 +1,45 @@
+{
+ "id": "c08",
+ "page": "color",
+ "base_key": "A",
+ "why": "半透网布浅色：透空结构会露出底色",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "mesh",
+   "color": "#E6D3B3",
+   "bbox": [
+    563,
+    473,
+    853,
+    561
+   ],
+   "mode": "single",
+   "coverage": 0.73
+  }
+ ],
+ "preview_s": 0.5,
+ "wall_clock_s": 65.9,
+ "n_calls": 1,
+ "prompt_chars": 6753,
+ "n_images": 10,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:43:56",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

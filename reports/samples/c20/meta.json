@@ -1,0 +1,58 @@
+{
+ "id": "c20",
+ "page": "color",
+ "base_key": "B",
+ "why": "白底 2 组：深绿鞋面+米中底",
+ "base_size": [
+  1800,
+  2400
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#2E7D32",
+   "bbox": [
+    157,
+    1170,
+    1753,
+    1869
+   ],
+   "mode": "single",
+   "coverage": 10.72
+  },
+  {
+   "i": 1,
+   "part": "midsole",
+   "color": "#EFE7D8",
+   "bbox": [
+    17,
+    1681,
+    1760,
+    2089
+   ],
+   "mode": "single",
+   "coverage": 8.01
+  }
+ ],
+ "preview_s": 4.4,
+ "wall_clock_s": 85.6,
+ "n_calls": 1,
+ "prompt_chars": 7265,
+ "n_images": 13,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:00:26",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 28,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

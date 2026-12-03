@@ -1,0 +1,58 @@
+{
+ "id": "c12",
+ "page": "color",
+ "base_key": "A",
+ "why": "2 组同时改：皮革与鞋底颜色不同，测原图残留",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#1B3A5C",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "single",
+   "coverage": 11.05
+  },
+  {
+   "i": 1,
+   "part": "outsole",
+   "color": "#141414",
+   "bbox": [
+    538,
+    674,
+    951,
+    782
+   ],
+   "mode": "single",
+   "coverage": 0.89
+  }
+ ],
+ "preview_s": 1.1,
+ "wall_clock_s": 72.5,
+ "n_calls": 1,
+ "prompt_chars": 7265,
+ "n_images": 13,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:49:16",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

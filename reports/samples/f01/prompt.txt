@@ -1,0 +1,64 @@
+[TASK: REPLACE FABRIC IN THE MARKED WHITE AREAS — ONE PASS, IMAGE EDIT]
+Figure 1 = ORIGINAL SHOE PHOTO. Use it as the guide for geometry, sole tread, stitching, logos, laces, camera, background and lighting. Figure 1 does not yet contain the target fabric — please place it there.
+For EVERY region below, THREE figures belong together, in this order: a TARGET image, a fabric SWATCH, and a MASK. Some regions additionally have an AO grey relief map and/or a RELIEF figure (height + normal maps side by side), listed immediately after that region's mask. The group_figures block labels each figure explicitly; trust those labels. Figures are listed one region after another. Please keep figures from different regions separate.
+REGION 1 of 1 — "棕褐荔枝纹皮革·leather#1":
+  Figure 2 = ORIGINAL SHOE with "棕褐荔枝纹皮革·leather#1"'s selected area marked for reference only; use Figure 1 for geometry.
+  Figure 3 = the ONLY swatch allowed inside this region's white area.
+  Figure 4 = this region's MASK. WHITE = replace it with Figure 3 at 100% opacity; BLACK = freeze pixel-for-pixel. Do NOT use another region's swatch here.
+  Figure 5 = AO of swatch Figure 3: GREY depth reference, dark = recessed weave / dense nap. Shading guidance ONLY — never copy its grey into colour and never treat it as a mask.
+  Figure 6 = RELIEF of swatch Figure 3: LEFT height (brighter = higher), RIGHT normal (surface facing). Build the fabric's real bump direction and let the panel follow that thickness. SURFACE GUIDANCE ONLY — not colour, not a mask.
+
+[THINGS TO AVOID]
+A. The mask figures are WORK INSTRUCTIONS, not image content. Their white/black shapes say WHERE to work, not WHAT to paint. Output a clean product photo with no annotations of any kind. AO and RELIEF figures are SHADING / SURFACE GUIDANCE: AO gives self-shadow depth, RELIEF (height + normal) gives which way the bumps face. Avoid copying their grey tones into the fabric's colour or treating them as masks.
+B. Aim for opaque replacement. Avoid transparency, ghosting, double texture or half-blended original showing through; let the white pixels show the assigned swatch.
+B2. COVER THE WHOLE WHITE AREA, including the outermost ring right up to the mask edge. Let every white pixel carry the assigned fabric — no leftover strip of the original blue/green/white panel showing along the boundary. If a coloured panel sits inside WHITE, the fabric goes over it too (its shape and outline stay, its surface becomes the new fabric).
+B3. Keep boundaries free of dark outlines. A contact shadow at a seam should read as soft shading from the fabric pressing in, not a drawn black line; avoid an inked border around the panel or between two fabrics.
+C. MULTI-REGION ISOLATION. There are 1 regions in this request. Each region has its OWN target figure, its OWN swatch figure and its OWN mask figure, listed together as a triple. Work on ONE triple at a time: the white area of mask N is for swatch N. Avoid copying another region's fabric into this one, averaging the swatches, swapping them, or letting one region's pattern spill across its boundary into the next. If two regions touch, both sides can still show their own distinct fabric.
+D. KEEP THE SHOE'S CONSTRUCTION AS A GUIDE. Every sole tread, lug, groove, embossed logo, stitch row, seam, eyelet, panel edge, thickness, bump and relief in Figure 1 is best kept as drawn — this also applies when the replaced region is the sole. Avoid carving, smoothing, adding, removing, swelling, flattening or relocating structural details; let the panel keep its edges and seams. The fabric changes mainly the surface: its texture, its highlight and shadow detail, and its perceived depth. A woven / jacquard, two fabrics laid over each other, pebbled lychee grain, braids or a deep pile can read as real relief — crowns catching the light, dark fissures and valleys, small cast shadows, texture compressed over the EXISTING curvature — while the shape stays as it is. Highlights follow the individual grains / weave cells and stay SMALL and BROKEN; a broad smooth glow patch, a soft white blob or a tinted halo on the panel is best avoided as a highlight. A lychee / pebbled hide reads as a field of individual rounded cells separated by dark fissures rather than a diagonal stripe or uniform fine print; an open mesh keeps its pores open; fur reads as a mass of fine strands rather than a fuzzy sticker. A visibly flat thin fabric need not be given fake bulk. Keep the same single shoe, camera, pose and outside-of-mask pixels (Figure 1); avoid inventing unrelated parts.
+E. Avoid relighting or re-rendering the whole shoe. Use Figure 1's own highlights, contact shadows, folds and ambient occlusion as the guide. Brightness changes apply to the fabric only.
+F. Same shoe, same camera, same pose. Avoid a second shoe, collage, new parts or a sticker-like edge.
+
+[HOW TO EXECUTE]
+1. For each region: find its WHITE mask pixels; place that region's SWATCH into them using the scale / rotation / brightness / opacity from the build order below as guidance. Take the TARGET figure's motif count, angle and density as a reference, then render its surface relief: interlacing yarns, an overlapping second layer, lychee cells with dark fissures, or braided cords can show real height in their highlights and self-shadows — bright crowns, dark valleys, small cast shadows — and compress where the existing surface turns away. Where AO / RELIEF figures exist, use them for depth and bump direction. All of this happens ON the unchanged panel: keep every seam, stitch row, outline and tread from Figure 1 in place. Avoid flattening the fabric into a printed image or reshaping the shoe to fit the fabric.
+2. Render the transition band at EVERY boundary: (a) region to untouched shoe, (b) region to adjacent region, (c) material to different material. Carry each fabric up to the line with a natural seam / contact shadow. Avoid bare rims, raw cuts, halos, gaps, leftover original strips or sticker outlines. Grey feather pixels at the mask edge still belong to that region.
+3. Keep every BLACK pixel close to Figure 1.
+
+[BUILD ORDER — REFERENCE GUIDANCE]
+Figure 1 is the original shoe. It does not yet contain the target fabric. Use the swatches and the values below as the reference for the change.
+  Region "棕褐荔枝纹皮革·leather#1" [TARGET Figure 2] ← swatch Figure 3, mask Figure 4, AO Figure 5, RELIEF Figure 6 (white mask x 8–88%, y 41–69%, 11.1% of frame):
+    MATERIAL = 棕褐荔枝纹皮革 (leather). Use THIS swatch's exact colour, weave, print and motif — never a similar fabric, never a blend of swatches.
+    SCALE = ×1.000 relative to Figure 3 (repeat layout). The TARGET figure shows roughly this scale — use its motif size and spacing as the reference rather than the swatch's own scale.
+    ROTATION = +0.0° clockwise from Figure 3's printed orientation.
+    BRIGHTNESS = ×1.00 applied to THIS FABRIC ONLY; the shoe's own highlights, shadows and lighting stay exactly as Figure 1.
+    OPACITY = 100% — the swatch fully replaces the original panel.
+    AO RELIEF (use as a reference where available) = Figure 5 is THIS swatch's ambient-occlusion map: dark = deep weave / dense pile / recess, light = raised open surface. Use it to guide the fabric's weave depth, nap density and self-shadow. The figure is GREY SHADING GUIDANCE — avoid transferring its grey tone onto the fabric's colour, or treating it as a mask or image content.
+    RELIEF MAP (reference) = Figure 6 shows THIS swatch's HEIGHT map (left, brighter = higher) and NORMAL map (right, colour = surface facing). Use it as a guide for micro-relief in the texture and light: crowns catch the light, valleys keep their own shadow, grazing angles compress the pattern. Keep the shoe structure as drawn — the panel, seams and outline stay in place. It is a SURFACE GUIDE, not a colour source and not a mask.
+
+  KEEP THE SHOE'S CONSTRUCTION: the shoe keeps its complete construction. Every sole tread / lug /
+  groove, embossed logo, stitch row, seam, eyelet, panel edge, thickness and relief
+  are best kept as in Figure 1 — this also applies when the sole itself is the replaced region.
+  Avoid carving, smoothing, swelling, rolling, stepping, adding, removing or moving structural detail.
+  SURFACE CHARACTER: the fabric's character is mainly expressed in TEXTURE, LIGHT and
+  PERCEIVED DEPTH — raised weave / jacquard, two layered fabrics, lychee-pebbled
+  grain, braided cords and deep pile can show crowns catching the light, dark
+  fissures / valleys, small cast shadows and compression over the EXISTING curve.
+  Keep that on the existing geometry rather than changing the outline,
+  bulging the panel or relocating a seam. Keep the same single shoe, camera and pose,
+  and keep pixels outside the mask close to Figure 1. A thin flat fabric need not be given bulk.
+  BOUNDARY RENDER (all three): (a) region → shoe edge, (b) region →
+  adjacent region edge, (c) material → different-material edge. At each boundary
+  carry the fabric up to the line with a natural seam/contact shadow. Avoid bare
+  rims, raw cuts, halos, gaps, leftover original strips or sticker outlines.
+  Grey feather pixels at the mask edge still belong to the region.
+  WORK ONE REGION AT A TIME: (1) find THIS region's white pixels in its own mask
+  Figure; (2) use THIS region's swatch Figure — not the previous region's,
+  not a blend of several; (3) take SCALE / ROTATION / BRIGHTNESS / OPACITY as guidance,
+  and use the region's AO relief for shading; (4) render the boundaries as above; (5) keep
+  black pixels close to Figure 1. Then move to the next region's figures.
+  FINAL RECHECK: right swatch? right motif count? right angle and brightness? all
+  structure from Figure 1 still present? all three boundary types rendered?
+
+FINAL CHECK (silently, item by item): did ALL 1 regions receive their OWN swatch, with no swap, blend or spill? original fabric hidden in every white area? right motif count, angle and brightness? does each fabric's weave / pebble / braid read as real surface texture in the light and shadow while EVERY sole tread, stitch, seam, eyelet and outline stays close to Figure 1 — and everything outside the mask is unchanged? all three boundary types rendered with no sticker edge?
+
+Material physics + surface relief (measured from Figure 2 target and Figure 1 source region; texture / light / perceived depth follow the fabric, the shoe's construction stays EXACTLY as drawn):
+- The target material is natural hide leather (smooth grain finish): natural hide: a tight irregular grain over dense fiber, semi-mirror specular that follows the panel curvature, gentle color variation across the hide, soft rounded creases, edges that thin out slightly. Measured surface: has a light perforated/embossed relief; moderate sheen; fine visible texture. Render it as real hide: highlight bands run along the convex panels, every crease and seam carries a clean shadow, grain density varies slightly across the panel instead of tiling evenly, and the surface stays stiff — it must not drape or wrinkle like cloth. Replace the open mesh with a solid leather: close up the perforations into a smooth continuous surface, add moderate highlights that follow the curvature, and restore firm structural support. Do NOT leave any holes. SURFACE RELIEF ON FIXED STRUCTURE: Lychee / pebbled grain: render each cell as a small raised dome with dark recessed fissures between cells; domes catch a tight highlight, fissures hold deeper colour. The panel stays exactly its original shape — read the suppleness in the grain and the light, not in a thicker silhouette. SHOE PART (leather): This is a LEATHER upper panel: the fabric follows the hide's natural creases and the panel's stitched outline; keep the tight grain and the clean edge fold. PBR SURFACE: use the swatch's AO / height / normal figures as the authoritative micro-surface — raised pixels catch the studio light, recessed ones hold contact shadow; keep the measured bump scale, never invent a smoother or chunkier texture than the reference.

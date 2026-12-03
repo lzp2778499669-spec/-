@@ -1,0 +1,44 @@
+{
+ "id": "f07",
+ "page": "fabric",
+ "base_key": "B",
+ "why": "白底网布区贴白网布：同色不同纹",
+ "base_size": [
+  1800,
+  2400
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "mesh",
+   "pack": "mesh_white",
+   "bbox": [
+    291,
+    1463,
+    663,
+    1604
+   ],
+   "mode": "fabric"
+  }
+ ],
+ "preview_s": 1.1,
+ "wall_clock_s": 101.2,
+ "n_calls": 1,
+ "prompt_chars": 12406,
+ "n_images": 36,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 14:12:39",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 12,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}

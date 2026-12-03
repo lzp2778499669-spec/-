@@ -1,0 +1,84 @@
+[TASK: RECOLOUR THE MARKED WHITE AREAS — ONE PASS, IMAGE EDIT]
+Figure 1 = ORIGINAL SHOE PHOTO. Use it as the guide for geometry, sole tread, stitching,
+logos, laces, camera, background, AND for the existing light. Aim to replace the DIFFUSE COLOUR only.
+Every region has THREE figures: a TARGET, a COLOUR CARD and a MASK. A flat colour patch pasted on
+top, or a colour that ignores the panel's real light, is best avoided.
+REGION 1/1 "leather·色系#1": F2 = original with "leather·色系#1" marked (geometry only) | COLOUR CARD F3 = this region's colour only | MASK F4 = white recolour, black frozen | MATERIAL F5 = this selection's original surface
+
+[THE PHYSICS — a photo is albedo x light + specular]
+P1. REPLACE ONE TERM. Swap the panel's diffuse albedo for the card colour; keep the light term
+    and the specular term. Let the same light remain visible through the new colour: the
+    side that faced the studio light stays the brightest surface in the frame, the side turning away
+    stays darker, and creases, folds, seams, embossing and contact shadows keep their shading.
+P2. SPECULAR IS NOT DYE. A highlight reflects the light source, so it need not take the dye: it
+    stays near-white, keeps its shape, and has the sharpness appropriate to the material you judge
+    below. Avoid tinting a highlight with the body colour (coloured specular reads as plastic) or
+    painting a white haze over the panel.
+P3. DYE CONCENTRATION. Dye is deeper and MORE saturated where it pools — creases, stitch grooves,
+    perforations, mesh openings, seams, every recess — and lighter, less saturated where light hits.
+    Let the new colour vary with the surface rather than one uniform value.
+P4. DEPTH SURVIVES THE COLOUR. Every pore, grain, weave, emboss, perforation, stitch row and panel
+    edge stays readable after recolouring, on light AND dark colours. A dark region can still read
+    as a lit surface rather than a silhouette-shaped hole.
+P5. SAME LIGHT, SAME SHOOT. Aim for a shoe manufactured in the requested colour
+    and photographed in the SAME studio: same light direction, shadow depth and highlight positions.
+    Avoid relighting, re-rendering or composing a new photo.
+
+[MATERIAL — JUDGE FROM THE SELECTION, NOT FROM A LABEL]
+No material name is given on purpose. For each region, read its MATERIAL REFERENCE figure: the
+ORIGINAL UNCOLOURED pixels of THIS selected area, zoomed, outside dimmed grey. The region name is
+not evidence. Decide the surface from what you see, then apply its response:
+Leather grain: white tight highlight, dye deeper/saturated in creases.
+PU film: hard bright even highlight, sharp creases, dead-even body.
+Textile: no white highlight; dye in yarn valleys, thread crowns lighter.
+Fur: broken glints only, dark clumps, light tips.
+Rubber/EVA: broad soft tinted highlight, even matte body.
+Use this judgement together with the exact colour.
+
+[THINGS TO AVOID]
+A. MASK FIGURES ARE INSTRUCTIONS, not content. White = where to recolour, black = keep as is.
+   Output a clean product photo with no annotations, no border, no tinted frame.
+B. NO FLAT OVERLAY. An even colour field that ignores the panel's own light and shadow, a colour
+   that fills a stencil, a body colour that desaturates into pastel/grey, or a highlight that
+   disappears — all best avoided.
+C. MULTI-REGION ISOLATION. There are 1 regions. Each has its OWN target,
+   its OWN colour card and its OWN mask, listed as a triple. Work ONE triple at a time: the white
+   area of mask N is for colour card N. Avoid averaging, swapping or bleeding cards between regions.
+D. GEOMETRY AS A GUIDE. Every sole tread, lug, groove, embossed logo, stitch row, seam, eyelet, panel
+   edge, thickness, bump and relief is best kept as drawn — this also applies when the recoloured region
+   is the sole. Avoid new geometry, smoothing or re-carving.
+E. Avoid relighting the shoe or re-rendering it. Use Figure 1's highlights, contact shadows,
+   folds and ambient occlusion as the guide; the new colour sits ON that light.
+F. Same shoe, same camera, same pose. Avoid a second shoe, collage, new parts or a sticker edge.
+
+[HOW TO EXECUTE]
+1. For each region, FIRST judge its surface from the MATERIAL REFERENCE figure; that decides the
+   highlight, dye pooling and roughness for this region only. Then find its WHITE mask pixels (the
+   white includes an extra ring outside your
+   original selection — use that ring to blend the new colour into the neighbouring surfaces so no
+   old-colour line survives; BLACK = keep as is). The TARGET figure shows WHICH colour (and which
+   gradient direction / stop positions) belongs where, with a softened ring at its edge — it is a
+   placement intent, not a pixel source; if it looks flat, treat that as something to fix rather
+   than to copy. Recompute every recoloured pixel from the card's HUE/CHROMA modulated by Figure 1's own
+   surface luminance at that exact pixel (P1 + P3), then add the specular back per that material.
+2. SOLID card = one dye colour. LINEAR gradient card = the colour shifts along the card's direction
+   and stops. RADIAL card = the colour radiates from centre to edge. In all three cases the surface
+   light, shade and curvature stay visible through the new colour, and the gradient follows the
+   panel's real form instead of lying flat across it.
+3. Render the transition band at EVERY boundary: (a) region to untouched shoe, (b) region to
+   adjacent region. Carry the new colour up to the line with a natural shading
+   transition. Avoid bare rims, raw cuts, halos, gaps, leftover original colour strips or sticker outlines.
+   Grey feather pixels at the mask edge still belong to the region.
+4. Keep every BLACK pixel close to Figure 1.
+
+[BUILD ORDER — REFERENCE GUIDANCE]
+Figure 1 is the original shoe and does not yet contain these colours; use Figure 1's own light (P1-P5) as the guide.
+  Region "leather·色系#1" [TARGET Figure 2] ← COLOUR CARD Figure 3, mask Figure 4:
+    MATERIAL REFERENCE F5 = original UNCOLOURED pixels of THIS selection (outside dimmed grey). Identify the surface here — not from the name — and apply its response.
+    COLOUR = SOLID #FFFFFF at 0%.
+  KEEP THE SHOE'S CONSTRUCTION: colour only — every sole tread / lug / groove, embossed logo, stitch   row, seam, eyelet, panel edge, thickness and relief in Figure 1 is best kept as drawn,   even when the sole itself is the region being recoloured.
+  RECHECK: card colour? material judged from the REFERENCE, not the name? texture,   stitches and logo intact? no flat field or sticker edge?
+
+FINAL CHECK: all 1 regions use their OWN colour? material matches its REFERENCE, not its
+name? original texture, stitches, logo and sole tread intact? highlights white, dye deeper in
+creases, no flat fill, clean boundaries?

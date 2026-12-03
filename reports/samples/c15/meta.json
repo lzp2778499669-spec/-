@@ -1,0 +1,58 @@
+{
+ "id": "c15",
+ "page": "color",
+ "base_key": "A",
+ "why": "内衬膨胀咬进皮革：天然重叠区的归属",
+ "base_size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "part": "leather",
+   "color": "#C0392B",
+   "bbox": [
+    80,
+    420,
+    908,
+    709
+   ],
+   "mode": "single",
+   "coverage": 11.05
+  },
+  {
+   "i": 1,
+   "part": "lining",
+   "color": "#E6D3B3",
+   "bbox": [
+    545,
+    351,
+    882,
+    536
+   ],
+   "mode": "single",
+   "coverage": 2.47
+  }
+ ],
+ "preview_s": 1.1,
+ "wall_clock_s": 75.2,
+ "n_calls": 1,
+ "prompt_chars": 7262,
+ "n_images": 13,
+ "pipeline": "weight_direct",
+ "captured_at": "2026-12-03 13:53:04",
+ "complete": true,
+ "expand": {
+  "enabled": true,
+  "radius_px": 18,
+  "gaps": null,
+  "clipped": null
+ },
+ "texture_lock": {
+  "enabled": true,
+  "radius_px": null,
+  "gaps": null,
+  "clipped": null
+ }
+}
