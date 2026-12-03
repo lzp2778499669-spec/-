@@ -1,0 +1,27 @@
+{
+ "id": "c05",
+ "page": "color",
+ "groups": [
+  {
+   "i": 0,
+   "color": "#F2F2F0",
+   "bbox": [
+    284,
+    702,
+    1727,
+    1232
+   ],
+   "coverage": 11.11,
+   "mode": "single"
+  }
+ ],
+ "base_size": [
+  2048,
+  2048
+ ],
+ "captured_at": "2026-12-03 13:28:38",
+ "wall_clock_s": 84.6,
+ "n_calls": 1,
+ "prompt_chars": 6741,
+ "n_images": 10
+}

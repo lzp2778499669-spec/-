@@ -1,0 +1,64 @@
+{
+ "samples": [
+  {
+   "id": "c01",
+   "page": "color",
+   "base": "samples/c01/base.png",
+   "final": "samples/c01/final.png",
+   "mask": "samples/c01/mask.png",
+   "target_hex": "#D8C5B4",
+   "wall_clock_s": 96.8,
+   "n_calls": 1,
+   "prompt_chars": 6741,
+   "n_images": 10
+  },
+  {
+   "id": "c02",
+   "page": "color",
+   "base": "samples/c02/base.png",
+   "final": "samples/c02/final.png",
+   "mask": "samples/c02/mask.png",
+   "target_hex": "#B03A2E",
+   "wall_clock_s": 122.8,
+   "n_calls": 1,
+   "prompt_chars": 6741,
+   "n_images": 10
+  },
+  {
+   "id": "c03",
+   "page": "color",
+   "base": "samples/c03/base.png",
+   "final": "samples/c03/final.png",
+   "mask": "samples/c03/mask.png",
+   "target_hex": "#1B3A5C",
+   "wall_clock_s": 68.6,
+   "n_calls": 1,
+   "prompt_chars": 6741,
+   "n_images": 10
+  },
+  {
+   "id": "c04",
+   "page": "color",
+   "base": "samples/c04/base.png",
+   "final": "samples/c04/final.png",
+   "mask": "samples/c04/mask.png",
+   "target_hex": "#2E7D32",
+   "wall_clock_s": 85.4,
+   "n_calls": 1,
+   "prompt_chars": 6741,
+   "n_images": 10
+  },
+  {
+   "id": "c05",
+   "page": "color",
+   "base": "samples/c05/base.png",
+   "final": "samples/c05/final.png",
+   "mask": "samples/c05/mask.png",
+   "target_hex": "#F2F2F0",
+   "wall_clock_s": 84.6,
+   "n_calls": 1,
+   "prompt_chars": 6741,
+   "n_images": 10
+  }
+ ]
+}
