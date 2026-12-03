@@ -1,0 +1,23 @@
+{
+ "size": [
+  1024,
+  1024
+ ],
+ "groups": [
+  {
+   "i": 0,
+   "name": "焦糖麂皮（方形绗缝）·lining#1",
+   "color": null,
+   "mode": "repeat",
+   "bbox": [
+    559,
+    365,
+    868,
+    522
+   ],
+   "coverage": 1.29,
+   "pixels": 13525,
+   "solid_pixels": 14102
+  }
+ ]
+}

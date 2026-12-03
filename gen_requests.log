@@ -1,0 +1,89 @@
+2026-12-03 13:21:21  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["皮革"], "body_bytes": 3204873}
+2026-12-03 13:22:57  OK              96.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 65.6, "aspect": "1:1"}
+2026-12-03 13:23:51  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["皮革"], "body_bytes": 3204873}
+2026-12-03 13:25:53  OK             122.5s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 111.6, "aspect": "1:1"}
+2026-12-03 13:25:58  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["皮革"], "body_bytes": 3204873}
+2026-12-03 13:27:05  OK              68.4s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 58.7, "aspect": "1:1"}
+2026-12-03 13:27:10  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["皮革"], "body_bytes": 3204873}
+2026-12-03 13:28:34  OK              85.1s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 75.3, "aspect": "1:1"}
+2026-12-03 13:28:39  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["皮革"], "body_bytes": 3204869}
+2026-12-03 13:30:03  OK              84.3s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 74.2, "aspect": "1:1"}
+2026-12-03 13:39:15  START            0.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237510}
+2026-12-03 13:40:37  OK              82.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 72.2, "aspect": "1:1"}
+2026-12-03 13:41:10  START            0.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237514}
+2026-12-03 13:42:49  OK              99.4s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 96.9, "aspect": "1:1"}
+2026-12-03 13:42:50  START            0.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["mesh"], "body_bytes": 1232309}
+2026-12-03 13:43:56  OK              65.9s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 64.4, "aspect": "1:1"}
+2026-12-03 13:43:57  START            0.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["mesh"], "body_bytes": 1232309}
+2026-12-03 13:45:30  OK              92.8s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 90.8, "aspect": "1:1"}
+2026-12-03 13:45:31  START            0.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["outsole"], "body_bytes": 1232606}
+2026-12-03 13:46:45  OK              73.9s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 70.3, "aspect": "1:1"}
+2026-12-03 13:46:46  START            0.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["lining"], "body_bytes": 1233451}
+2026-12-03 13:48:02  OK              76.4s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 74.4, "aspect": "1:1"}
+2026-12-03 13:48:04  START            0.2s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "outsole"], "body_bytes": 1241141}
+2026-12-03 13:49:16  OK              72.5s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "upstream_s": 67.5, "aspect": "1:1"}
+2026-12-03 13:49:18  START            0.3s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "mesh", "midsole"], "body_bytes": 1246171}
+2026-12-03 13:50:26  OK              67.9s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "upstream_s": 63.3, "aspect": "1:1"}
+2026-12-03 13:50:28  START            0.2s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "lace"], "body_bytes": 1241556}
+2026-12-03 13:51:46  OK              77.9s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "upstream_s": 71.2, "aspect": "1:1"}
+2026-12-03 13:51:49  START            0.2s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "lining"], "body_bytes": 1241970}
+2026-12-03 13:53:04  OK              75.2s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "upstream_s": 68.2, "aspect": "1:1"}
+2026-12-03 13:53:13  START            0.5s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1562414}
+2026-12-03 13:54:53  OK             100.3s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 74.4, "aspect": "3:4"}
+2026-12-03 13:54:57  START            0.5s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1562414}
+2026-12-03 13:56:17  OK              80.3s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 69.1, "aspect": "3:4"}
+2026-12-03 13:56:21  START            0.5s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1562410}
+2026-12-03 13:57:44  OK              83.5s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 63.9, "aspect": "3:4"}
+2026-12-03 13:57:48  START            0.4s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["midsole"], "body_bytes": 1552978}
+2026-12-03 13:58:55  OK              67.4s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 59.7, "aspect": "3:4"}
+2026-12-03 13:59:01  START            0.9s  {"size": [1800, 2400], "groups": 2, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "midsole"], "body_bytes": 1578401}
+2026-12-03 14:00:26  OK              85.5s  {"size": [1800, 2400], "groups": 2, "quality": "2k", "upstream_s": 68.2, "aspect": "3:4"}
+2026-12-03 14:00:28  START            0.1s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["mesh"], "body_bytes": 1545101}
+2026-12-03 14:01:56  OK              88.3s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 78.8, "aspect": "3:4"}
+2026-12-03 14:01:58  START            0.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["棕褐荔枝纹皮革"], "body_bytes": 1921553}
+2026-12-03 14:03:05  OK              67.9s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 63.3, "aspect": "1:1"}
+2026-12-03 14:03:07  START            0.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["棕色磨砂麂皮"], "body_bytes": 1903762}
+2026-12-03 14:04:15  OK              68.2s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 65.5, "aspect": "1:1"}
+2026-12-03 14:04:16  START            0.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["白色网眼"], "body_bytes": 1950795}
+2026-12-03 14:05:32  OK              75.9s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 68.1, "aspect": "1:1"}
+2026-12-03 14:05:34  START            0.2s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "weight_direct": true, "fabrics": ["橙红荔枝纹皮革", "黑色网眼"], "body_bytes": 2376424}
+2026-12-03 14:06:57  OK              83.7s  {"size": [1024, 1024], "groups": 2, "quality": "2k", "upstream_s": 72.8, "aspect": "1:1"}
+2026-12-03 14:07:01  START            0.5s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["米白人字纹编织"], "body_bytes": 1945958}
+2026-12-03 14:09:25  OK             143.7s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 116.1, "aspect": "3:4"}
+2026-12-03 14:09:28  START            0.4s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["棕褐荔枝纹皮革"], "body_bytes": 2234793}
+2026-12-03 14:10:56  OK              88.6s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 71.1, "aspect": "3:4"}
+2026-12-03 14:10:58  START            0.1s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["白色网眼"], "body_bytes": 2259581}
+2026-12-03 14:12:39  OK             101.1s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 83.4, "aspect": "3:4"}
+2026-12-03 14:12:40  START            0.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["焦糖麂皮（方形绗缝）"], "body_bytes": 2069490}
+2026-12-03 14:14:39  OK             118.8s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 116.7, "aspect": "1:1"}
+2026-12-03 14:26:15  START            0.2s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237530}
+2026-12-03 14:27:36  OK              81.1s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 72.6, "aspect": "1:1"}
+2026-12-03 14:27:52  START            0.3s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "mesh", "midsole"], "body_bytes": 1246191}
+2026-12-03 14:29:30  OK              97.8s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "upstream_s": 92.5, "aspect": "1:1"}
+2026-12-03 14:29:32  START            0.6s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1562434}
+2026-12-03 14:32:09  START            0.6s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1562434}
+2026-12-03 14:34:27  OK             137.8s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 105.7, "aspect": "3:4"}
+2026-12-03 14:34:45  START            0.7s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["midsole"], "body_bytes": 1552998}
+2026-12-03 14:36:07  START            0.0s  {"size": [240, 240], "groups": 1, "quality": "1k", "weight_direct": true, "fabrics": ["波点"], "body_bytes": 2370}
+2026-12-03 14:36:17  OK              93.2s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "upstream_s": 75.6, "aspect": "3:4"}
+2026-12-03 14:36:41  GEN_FAIL        33.7s  {"size": [240, 240], "groups": 1, "quality": "1k", "error": "生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s"}
+2026-12-03 14:36:45  START            0.9s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["region1"], "body_bytes": 3204970}
+2026-12-03 14:36:57  START            0.0s  {"size": [240, 240], "groups": 1, "quality": "1k", "weight_direct": true, "fabrics": ["波点"], "body_bytes": 2370}
+2026-12-03 14:37:30  GEN_FAIL        33.6s  {"size": [240, 240], "groups": 1, "quality": "1k", "error": "生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s"}
+2026-12-03 14:38:31  OK             106.8s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 76.9, "aspect": "1:1"}
+2026-12-03 14:38:44  START            0.9s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["region1"], "body_bytes": 3204970}
+2026-12-03 14:40:18  OK              95.5s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 81.0, "aspect": "1:1"}
+2026-12-03 14:40:26  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["region1"], "body_bytes": 3204966}
+2026-12-03 14:41:41  OK              75.3s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 63.8, "aspect": "1:1"}
+2026-12-03 14:41:49  START            0.6s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["region1"], "body_bytes": 3204966}
+2026-12-03 14:43:29  OK             101.3s  {"size": [2048, 2048], "groups": 1, "quality": "2k", "upstream_s": 90.1, "aspect": "1:1"}
+2026-12-03 14:43:37  START            0.4s  {"size": [1800, 2400], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["midsole"], "body_bytes": 1552998}
+2026-12-03 14:46:22  START            0.3s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237530}
+2026-12-03 14:47:50  OK              88.0s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 75.3, "aspect": "1:1"}
+2026-12-03 14:47:51  START            0.2s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237530}
+2026-12-03 14:49:05  OK              73.8s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 66.8, "aspect": "1:1"}
+2026-12-03 14:49:07  START            0.2s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "weight_direct": true, "fabrics": ["leather"], "body_bytes": 1237530}
+2026-12-03 14:50:27  OK              80.3s  {"size": [1024, 1024], "groups": 1, "quality": "2k", "upstream_s": 77.3, "aspect": "1:1"}
+2026-12-03 14:50:28  START            0.3s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "mesh", "midsole"], "body_bytes": 1246191}
+2026-12-03 14:53:03  OK             155.3s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "upstream_s": 148.8, "aspect": "1:1"}
+2026-12-03 14:53:04  START            0.3s  {"size": [1024, 1024], "groups": 3, "quality": "2k", "weight_direct": true, "fabrics": ["leather", "mesh", "midsole"], "body_bytes": 1246191}

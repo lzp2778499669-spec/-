@@ -1,0 +1,28 @@
+
+===== 2026-12-03 14:36:41  权重直传生图 =====
+RuntimeError: 生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s
+meta: {"module": "pattern", "size": [240, 240], "groups": 1, "quality": "1k", "timeout": 1, "images": 4, "prompt_chars": 4170, "color_mode": false, "pattern_mode": true}
+Traceback (most recent call last):
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\server.py", line 6319, in _generate_weight_direct
+    out, info = gen_api.generate(
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\gen_api.py", line 488, in generate
+    return _gen_narwhal(images, prompt, cfg, model, timeout,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\gen_api.py", line 407, in _gen_narwhal
+    raise RuntimeError(
+RuntimeError: 生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s
+
+===== 2026-12-03 14:37:30  权重直传生图 =====
+RuntimeError: 生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s
+meta: {"module": "pattern", "size": [240, 240], "groups": 1, "quality": "1k", "timeout": 1, "images": 4, "prompt_chars": 4170, "color_mode": false, "pattern_mode": true}
+Traceback (most recent call last):
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\server.py", line 6319, in _generate_weight_direct
+    out, info = gen_api.generate(
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\gen_api.py", line 488, in generate
+    return _gen_narwhal(images, prompt, cfg, model, timeout,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LINZHANPENG\WorkBuddy\2026-11-19-09-14-48\fabric_fill_local\gen_api.py", line 407, in _gen_narwhal
+    raise RuntimeError(
+RuntimeError: 生图失败（NARWHAL @ http://192.168.2.210）：TimeoutError @ http://192.168.2.210:18086/generate_image: timed out；总耗时 33s，已达预算 480s
