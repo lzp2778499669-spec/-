@@ -1,0 +1,37 @@
+{
+  "name": "mesh_blue_waffle",
+  "label": "蓝色华夫格",
+  "category": "网布",
+  "note": "用户提供的 7 通道包（底图+normal/glossiness/displacement/ao/reflection/curvature），814×762",
+  "default_tile": 340,
+  "normal_space": "opengl",
+  "size": [
+    814,
+    762
+  ],
+  "channels": [
+    "albedo",
+    "ao",
+    "curvature",
+    "height",
+    "normal",
+    "reflection",
+    "roughness"
+  ],
+  "channel_from": {
+    "albedo": "源底图",
+    "normal": "normal-map",
+    "roughness": "255-glossiness",
+    "height": "displacement-map",
+    "ao": "ao-map",
+    "reflection": "reflection-map",
+    "curvature": "curvature-map"
+  },
+  "ao_derived": false,
+  "render": {
+    "reimpose": 0.35,
+    "nmix": 0.8,
+    "bright_match": false
+  },
+  "source": "C:\\Users\\LINZHANPENG/Desktop/新建文件夹 (4)/新建文件夹\\新建文件夹 (3)"
+}

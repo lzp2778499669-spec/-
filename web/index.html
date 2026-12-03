@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面料材质填充 · 鞋子材质分割</title>
+<link rel="stylesheet" href="style.css?v=20261203g">
+</head>
+<body>
+<div class="app">
+
+  <aside class="works" id="works">
+    <div class="works-head"><span>我的作品</span><span class="arrow">›</span></div>
+    <div class="work-list" id="workList">
+      <div class="work-empty">生成后自动出现<br>也可上传成品</div>
+    </div>
+    <label class="work-upload">
+      <input id="workInput" type="file" accept="image/*" multiple hidden>
+      <span class="plus">＋</span> 上传成品
+    </label>
+  </aside>
+
+  <aside class="side" id="pageOriginal">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>面料材质填充</h1>
+      </div>
+    </div>
+
+    <div class="page-tabs" id="pageTabs">
+      <button type="button" data-page="original" class="on">面料填充</button>
+      <button type="button" data-page="recolor">色系替换</button>
+    </div>
+
+    <section class="blk">
+      <div class="mode-tabs" id="shoeModeTabs">
+        <button type="button" data-shoe-mode="single" class="on">单图模式</button>
+        <button type="button" data-shoe-mode="multi">多图模式</button>
+      </div>
+      <h2><i class="sec-num">1</i>鞋图</h2>
+
+      <input id="shoeInput" type="file" accept="image/*" hidden>
+      <input id="refInput" type="file" accept="image/*" hidden>
+
+      <div id="shoeBoxes" class="shoe-boxes single">
+        <div id="dropShoe" class="shoe-box" title="点击或拖入款式图片">
+          <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="up-title">点击或将图片拖拽到这里上传</div>
+          <button type="button" id="btnPickShoe" class="btn up-btn">从作品选择</button>
+          <img class="sb-thumb hide" alt="">
+          <div class="sb-acts" data-sb-for="shoe">
+            <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+            <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+            <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+          </div>
+        </div>
+        <div class="shoe-box-row">
+          <div id="dropShoeMulti" class="shoe-box small" title="点击或拖入款式图片">
+            <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="up-title">点击上传款式图片</div>
+            <button type="button" id="btnPickShoe2" class="btn up-btn">从作品选择</button>
+            <img class="sb-thumb hide" alt="">
+            <div class="sb-acts" data-sb-for="shoe2">
+              <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+              <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+              <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+            </div>
+          </div>
+          <div id="dropRef" class="shoe-box small" title="点击或拖入高清面料平铺图">
+            <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="up-title">上传高清面料平铺图</div>
+            <button type="button" id="btnPickRef" class="btn up-btn">选择面料图</button>
+            <canvas id="refThumb" class="ref-thumb hide"></canvas>
+            <div class="sb-acts" data-sb-for="ref">
+              <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+              <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+              <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="shoeMeta" class="meta"></div>
+    </section>
+
+    <section class="blk">
+      <h2><i class="sec-num">2</i>面料库</h2>
+      <div id="matGrid" class="matgrid"></div>
+      <input id="matInput" type="file" accept="image/*" multiple hidden>
+      <button type="button" id="btnOpenFabrics" class="btn wide ghost">面料库</button>
+      <div id="pendingMatBar" class="pending pending-list hide"></div>
+    </section>
+
+    <section class="blk">
+      <h2><i class="sec-num">3</i>图案调整</h2>
+      <div class="seg" id="segMode">
+        <button type="button" data-mode="single">单图模式</button>
+        <button type="button" data-mode="repeat" class="on">循环模式</button>
+      </div>
+      <div class="row">
+        <label>缩放</label>
+        <input id="sScale" type="range" min="-2.2" max="2.2" step="0.01" value="0" disabled>
+        <span id="vScale" class="num">—</span>
+      </div>
+      <div class="row">
+        <label>旋转</label>
+        <input id="sRot" type="range" min="-180" max="180" step="1" value="0" disabled>
+        <span id="vRot" class="num">—</span>
+      </div>
+      <div class="row">
+        <label>明暗</label>
+        <input id="brightRange" type="range" min="0" max="200" step="5" value="100" disabled>
+        <span id="brightVal" class="num">—</span>
+      </div>
+      <div class="qbox">
+        <div class="qhead"><i class="sec-num">4</i>图片画质</div>
+        <div class="qopts" id="genQuality">
+          <button type="button" data-q="1k">1k(扣除张数1)</button>
+          <button type="button" data-q="2k" class="on">2k(扣除张数1)</button>
+          <button type="button" data-q="4k">4k(扣除张数2)</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="side-foot">
+      <button type="button" id="footGen" class="foot-btn primary-foot">生成图片</button>
+      <button type="button" id="footClear" class="foot-btn">清空</button>
+    </div>
+  </aside>
+
+  <!-- ===== 色系替换页右栏（与面料填充页独立、不互通）===== -->
+  <aside class="side hide" id="pageRecolor">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>色系替换</h1>
+      </div>
+    </div>
+
+    <div class="page-tabs" id="pageTabsRecolor">
+      <button type="button" data-page="original">面料填充</button>
+      <button type="button" data-page="recolor" class="on">色系替换</button>
+    </div>
+
+    <section class="blk">
+      <div class="mode-tabs" id="shoeModeTabsR">
+        <button type="button" data-shoe-mode="single" class="on">单图模式</button>
+        <button type="button" data-shoe-mode="multi">多图模式</button>
+      </div>
+      <h2><i class="sec-num">1</i>鞋图</h2>
+
+      <input id="shoeInputR" type="file" accept="image/*" hidden>
+      <input id="refInputR" type="file" accept="image/*" hidden>
+
+      <div id="shoeBoxesR" class="shoe-boxes single">
+        <div id="dropShoeR" class="shoe-box" title="点击或拖入款式图片">
+          <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="up-title">点击或将图片拖拽到这里上传</div>
+          <button type="button" id="btnPickShoeR" class="btn up-btn">从作品选择</button>
+          <img class="sb-thumb hide" alt="">
+          <div class="sb-acts" data-sb-for="shoeR">
+            <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+            <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+            <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+          </div>
+        </div>
+        <div class="shoe-box-row">
+          <div id="dropShoeMultiR" class="shoe-box small" title="点击或拖入款式图片">
+            <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="up-title">点击上传款式图片</div>
+            <button type="button" id="btnPickShoe2R" class="btn up-btn">从作品选择</button>
+            <img class="sb-thumb hide" alt="">
+            <div class="sb-acts" data-sb-for="shoe2R">
+              <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+              <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+              <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+            </div>
+          </div>
+          <div id="dropRefR" class="shoe-box small" title="点击或拖入参考图">
+            <svg class="up-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M608 288c86 0 156 68 156 152 0 6-.4 12-1.2 18 62 17 109 72 109 138 0 79-65 144-146 144H306c-96 0-174-76-174-170 0-79 55-146 131-165 15-91 94-160 190-160 52 0 100 20 136 53l19-10zM512 796V480m0 0l-124 124m124-124l124 124" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="up-title">上传参考图</div>
+            <button type="button" id="btnPickRefR" class="btn up-btn">选择图片</button>
+            <img class="sb-thumb hide" alt="">
+            <div class="sb-acts" data-sb-for="refR">
+              <button type="button" class="sb-btn" data-sb-act="reupload">重新上传</button>
+              <button type="button" class="sb-btn" data-sb-act="works">我的作品</button>
+              <button type="button" class="sb-btn danger" data-sb-act="clear">删除图片</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="shoeMetaR" class="meta"></div>
+    </section>
+
+    <!-- ===== 第 2 步：选择颜色（D.SD 定向换色同款：色块取色 + HEX 输入 + RGB/潘通色盘） ===== -->
+    <section class="blk" id="dsdColorStep">
+      <h2><i class="sec-num">2</i>选择颜色</h2>
+      <div class="dsd-color-picker" id="dsdColorPicker">
+        <div class="dsd-color-block" id="dsdColorBlock">
+          <button type="button" id="dsdColorTrigger" class="dsd-color-trigger" aria-label="打开颜色选择器" title="点击色盘选择颜色">
+            <span id="dsdColorChip" class="dsd-color-chip"></span>
+            <span id="dsdColorEmpty" class="dsd-color-empty">×</span>
+          </button>
+        </div>
+        <input id="dsdColorInput" class="dsd-color-input" type="text" placeholder="请点击色盘选择颜色" autocomplete="off">
+      </div>
+      <div id="dsdColorInfo" class="dsd-color-info hide"></div>
+      <div id="ptPendingBar" class="pending pending-list pt-pending-bar hide"></div>
+    </section>
+    <!-- 兼容锚点：initPantone 闭包以 #pantoneGrid 为初始化守卫，保留空节点以维持色号匹配/色系调整等功能 -->
+    <div id="legacyPantoneHost" class="hide" aria-hidden="true">
+      <div id="pantoneGrid"></div>
+    </div>
+
+    <section class="blk">
+      <h2><i class="sec-num">3</i>色系调整</h2>
+      <!-- 自定义色系入口：点击进入色系弹窗（提取 / 渐变 两套工具） -->
+      <button type="button" id="btnCustomCW" class="cw-entry">
+        <span class="cw-entry-ic" aria-hidden="true">◐</span>
+        <span class="cw-entry-tx"><b>自定义色系</b><i>提取色系替换 · 渐变色系替换</i></span>
+        <span class="cw-entry-arrow" aria-hidden="true">›</span>
+      </button>
+
+      <!-- 材质色感：不提供手动按钮，AI 生成时直接看用户编辑的选区原像素判材质 -->
+      <div class="matcls-box">
+        <div class="qhead">材质色感 <span class="matcls-auto">AI 自动识别选区</span></div>
+        <div class="hint" id="matClsNote">无需手动选择：生成时把你画的选区原图（未上色）单独送给 AI，由它按皮粒 / PU 膜 / 纱线网眼 / 毛簇 / 发泡自行判断，再按该材质的高光、积色与粗糙度出图。改了选区，下一次生成就按新选区判读。</div>
+      </div>
+    </section>
+
+    <!-- 第四步：效果图预览（本地快速合成，不是 AI 成片） -->
+    <section class="blk">
+      <h2><i class="sec-num">4</i>效果图预览</h2>
+      <button type="button" id="btnEffectPreviewR" class="btn wide ghost is-locked">效果图预览</button>
+      <div class="fx-tip" id="fxTipR">完成前三步后可用 · 生成色系替换大致效果图</div>
+    </section>
+
+    <section class="blk">
+      <div class="qbox">
+        <div class="qhead"><i class="sec-num">5</i>图片画质</div>
+        <div class="qopts" id="genQualityR">
+          <button type="button" data-q="1k">1k(扣除张数1)</button>
+          <button type="button" data-q="2k" class="on">2k(扣除张数1)</button>
+          <button type="button" data-q="4k">4k(扣除张数2)</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="side-foot">
+      <button type="button" id="footGenR" class="foot-btn primary-foot">生成图片</button>
+      <button type="button" id="footClearR" class="foot-btn">清空</button>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="wrap">
+      <canvas id="cv"></canvas>
+      <div id="empty" class="empty-stage">
+        <div class="big">拖入鞋图开始</div>
+      </div>
+      <div id="tip" class="tip"></div>
+
+      <!-- 选区操作：居中提示 / 右键菜单 / 编辑选区完成重置 / 结构分割重置 / 钢笔模式 -->
+      <div id="centerToast" class="center-toast hide"></div>
+      <!-- 画笔范围预览：拖动笔画拉杆 / 画笔悬停画布时跟随鼠标的正圆（30% 透明） -->
+      <div id="brushGhost" class="brush-ghost hide"></div>
+      <div id="zoneCtx" class="zone-ctx hide">
+        <button type="button" data-zctx="pin">固定选区</button>
+        <button type="button" data-zctx="merge">合并选区</button>
+        <button type="button" data-zctx="mergeSame" class="hide">合并同色选区</button>
+        <button type="button" data-zctx="edit">编辑选区</button>
+        <button type="button" data-zctx="delete">删除选区</button>
+        <button type="button" data-zctx="deselect">取消选区</button>
+        <button type="button" data-zctx="clearMat" class="hide">清除面料</button>
+      </div>
+      <div id="zoneEditBox" class="zone-edit-box hide">
+        <span class="zeb-label">编辑中</span>
+        <button type="button" data-zedit="done">完成</button>
+        <button type="button" data-zedit="reset">重置</button>
+      </div>
+      <div id="zoneResetPop" class="zone-reset-pop hide">
+        <label class="chk"><input id="chkOutline" type="checkbox"> 显示全部区域轮廓</label>
+        <label class="chk"><input id="chkLabels" type="checkbox" checked> 悬停显示名称</label>
+        <button type="button" id="zoneResetAll">重置</button>
+      </div>
+      <div id="penModePop" class="pen-mode-pop hide">
+        <div class="pm-title">路径合成选区后的效果</div>
+        <button type="button" class="pm-row on" data-penadd="1">
+          <span>增加选区</span><i class="pm-sw"></i>
+        </button>
+        <button type="button" class="pm-row" data-penadd="0">
+          <span>减去选区</span><i class="pm-sw"></i>
+        </button>
+      </div>
+
+      <div class="canvas-tools" id="canvasTools">
+        <button type="button" id="toolZone" title="结构分割（点选鞋件结构后用面料填充）">结构分割</button>
+        <button type="button" id="toolSave" title="下载平铺图">下载</button>
+        <button type="button" id="toolGen" title="生成成片（AI 重绘）">生成</button>
+        <button type="button" id="toolClear" title="清空画布">清空</button>
+      </div>
+
+      <!-- 色系替换页：已选色系可拖拽色标（拖到画布选区即填色） -->
+      <div id="pickedColorBadge" class="picked-color-badge hide" title="按住拖到画布选区填色">
+        <span class="pcb-chip" id="pcbChip"></span>
+        <span class="pcb-txt" id="pcbTxt">已选色系 · 拖到选区填色</span>
+      </div>
+
+      <!-- 色系替换页：自动提取主色窗口（画布底部居中） -->
+      <div id="pickPalDock" class="pick-dock hide">
+        <div class="pd-title">自动提取主色 <span id="pickPalCount" class="pick-sub-count"></span></div>
+        <div id="pickPalette" class="pick-palette">
+          <div class="pantone-empty" id="pickPalEmpty">载入鞋图后自动生成色板</div>
+        </div>
+      </div>
+
+      <!-- 结构分割：底部工具条 / 左上预览 / 右下视图 -->
+      <div id="zoneUI" class="zone-ui hide">
+        <div class="zone-preview" id="zonePrevBox">
+          <div class="zp-head">预览<button type="button" id="zpFold" title="收起">−</button></div>
+          <canvas id="zonePrev" width="160" height="160"></canvas>
+          <div class="zp-meta" id="zonePrevMeta">0.00%</div>
+        </div>
+
+        <div class="zone-bar" id="zoneBar">
+          <button type="button" class="zb-btn on" data-ztool="auto" title="结构分割：悬停显示结构虚线，点击选中该部件（Shift+点击多选）；悬停本按钮可开关区域轮廓/名称">
+            <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2l2.1 2.1m0-11.4l-2.1 2.1M8.4 15.6l-2.1 2.1"/><circle cx="12" cy="12" r="3.4"/></svg>
+            <span>结构分割</span>
+          </button>
+          <button type="button" class="zb-btn" data-ztool="move" title="移动：拖动画布">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3"/></svg>
+            <span>移动</span>
+          </button>
+          <button type="button" class="zb-btn" data-ztool="pen" title="钢笔：逐点勾出闭合选区">
+            <svg viewBox="0 0 24 24"><path d="M12 3l6 6-6 12-6-12 6-6z"/><path d="M12 9v6"/></svg>
+            <span>钢笔</span>
+          </button>
+          <button type="button" class="zb-btn" data-ztool="brush" title="画笔：涂抹增加选区">
+            <svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19H5v-4L15.5 4.5z"/></svg>
+            <span>画笔</span>
+          </button>
+          <button type="button" class="zb-btn" data-ztool="eraser" title="橡皮：涂抹擦掉选区">
+            <svg viewBox="0 0 24 24"><path d="M8 20H5l-1-3 9-11 4 4-9 10z"/><path d="M13 5l6 6"/></svg>
+            <span>橡皮</span>
+          </button>
+          <button type="button" class="zb-btn" data-ztool="invert" title="反选">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /></svg>
+            <span>反选</span>
+          </button>
+
+          <span class="zb-sep"></span>
+          <div class="zb-size" title="笔画粗细">
+            <span>笔画</span>
+            <input id="zBrush" type="range" min="6" max="160" step="1" value="28">
+            <b id="zBrushVal">28</b>
+          </div>
+          <span class="zb-sep"></span>
+
+          <button type="button" class="zb-btn" data-zact="reset" title="重置选区">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1014-5"/><path d="M20 4v4h-4"/></svg>
+            <span>重置</span>
+          </button>
+
+          <span class="zb-sep"></span>
+          <div class="zone-zoom" id="zoneZoom">
+            <button type="button" data-zview="in" title="放大">＋</button>
+            <button type="button" data-zview="out" title="缩小">－</button>
+            <button type="button" data-zview="fit" title="自适应显示">自适应</button>
+            <button type="button" data-zview="one" title="原图大小显示">原图</button>
+          </div>
+          <span class="zb-sep"></span>
+          <button type="button" class="zb-btn" data-zact="download" title="下载抠图结果（透明底 PNG）">
+            <svg viewBox="0 0 24 24"><path d="M12 4v10m0 0l-4-4m4 4l4-4"/><path d="M5 18h14"/></svg>
+            <span>下载</span>
+          </button>
+          <button type="button" class="zb-btn primary" data-zact="done" title="完成：选区生效，可用面料填充">
+            <span>完成</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 渐变色系工具：CDR 风格选区渐变拉杆（起点色框 / 中点 / 终点色框 + 径向范围圈） -->
+      <div id="gradUI" class="grad-ui hide">
+        <svg id="gradLineSvg" preserveAspectRatio="none">
+          <circle id="gradCircleShadow" class="grad-circle-shadow"></circle>
+          <circle id="gradCircle" class="grad-circle"></circle>
+          <line id="gradLineShadow" class="grad-line-shadow"></line>
+          <line id="gradLineHit" class="grad-line-hit"></line>
+          <line id="gradLine" class="grad-line"></line>
+        </svg>
+        <div class="grad-handle grad-color" data-h="start" title="起点色框：点击后在右侧选色，拖动改变渐变方向"></div>
+        <div class="grad-handle" data-h="mid" title="中心点：沿虚线左右拖动，改变两侧渐变的占比"></div>
+        <div class="grad-handle grad-color" data-h="end" title="终点色框：点击后在右侧选色，拖动改变渐变方向"></div>
+        <div class="grad-stops" id="gradStops"></div>
+        <div class="grad-editing hide" id="gradEditing">编辑中</div>
+      </div>
+
+      <!-- 参考图取色浮窗：可拖动 / 四角缩放 / 右上角关闭；提取色系吸管可从这张图上取色 -->
+      <div id="refFloat" class="ref-float hide">
+        <div class="rf-head" id="rfHead">
+          <span class="rf-title">参考图</span>
+          <button type="button" class="rf-close" id="rfClose" title="关闭">×</button>
+        </div>
+        <div class="rf-body" id="rfBody"><img id="rfImg" alt="参考图"></div>
+        <i class="rf-grip" data-rf-corner="nw" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="ne" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="sw" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="se" title="缩放"></i>
+      </div>
+
+      <!-- 效果图预览浮窗：可拖动 / 四角缩放 / 边框点击高亮 / 滚轮缩放 / 右上角删除 -->
+      <div id="fxFloat" class="ref-float fx-float hide">
+        <div class="rf-head" id="fxHead">
+          <span class="rf-title">效果图预览</span>
+          <button type="button" class="rf-close" id="fxClose" title="删除预览">×</button>
+        </div>
+        <div class="rf-body" id="fxBody"><img id="fxImg" alt="效果图预览"></div>
+        <i class="rf-grip" data-rf-corner="nw" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="ne" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="sw" title="缩放"></i>
+        <i class="rf-grip" data-rf-corner="se" title="缩放"></i>
+      </div>
+    </div>
+    <div class="hud"><span id="hud">待上传</span></div>
+
+    <!-- 生图过程动画：只覆盖中间画布，左右栏保持可操作 -->
+    <div id="genAnim" class="genanim hide" aria-live="polite">
+      <div class="ga-card">
+        <div class="ga-orbit">
+          <div class="ga-ring ga-ring-out"></div>
+          <div class="ga-ring ga-ring-in"></div>
+          <div class="ga-core">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.6 5.6 1.9-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2z"/><path d="M18.5 14l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z"/></svg>
+          </div>
+        </div>
+        <div class="ga-title" id="gaTitle">AI 正在生成成片</div>
+        <div class="ga-msg" id="gaMsg">正在分析鞋图与面料结构…</div>
+        <div class="ga-track"><div class="ga-sweep"></div></div>
+        <div class="ga-meta"><span id="gaTime">00:00</span><span class="ga-sep">·</span><span id="gaQuality">2K</span><span class="ga-sep">·</span><span>请勿关闭页面</span></div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div id="fabricModal" class="modal hide">
+  <div class="mbox">
+    <div class="mhead">
+      <div class="mtabs" id="fabTabs">
+        <button type="button" data-fab="system" class="on">面料库</button>
+      </div>
+      <button type="button" id="btnCloseFab" class="mclose" title="关闭">×</button>
+    </div>
+    <div class="mbody" id="fabBody"></div>
+    <div class="mfoot"><span id="fabInfo"></span></div>
+  </div>
+</div>
+
+<!-- 潘通色块预览小弹窗：选用 / 下载（仿面料库 previewModal） -->
+<div id="ptColorModal" class="modal hide">
+  <div class="ptcbox">
+    <button type="button" id="btnClosePtColor" class="mclose ptcclose" title="关闭">×</button>
+    <div class="ptcchip" id="ptcChip"></div>
+    <div class="ptcinfo" id="ptcInfo"></div>
+    <div class="ptcbar">
+      <button type="button" class="glass-btn" data-ptc-act="download">下载</button>
+      <button type="button" class="glass-btn" data-ptc-act="use">选用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自定义色系弹窗 500x850：右上角 x 退出；左上角两个按键切换工具 -->
+<div id="cwModal" class="modal hide">
+  <div class="cwbox">
+    <div class="cwhead">
+      <div class="cwtabs" id="cwTabs">
+        <button type="button" data-cwtab="extract" class="on">提取色系替换</button>
+        <button type="button" data-cwtab="grad">渐变色系替换</button>
+      </div>
+    </div>
+    <div class="cwbody">
+
+      <!-- ===== 工具一：提取色系替换（原侧栏色号匹配工具整体移植） ===== -->
+      <div class="cwpane" data-cwpane="extract">
+        <div class="pm-tools">
+          <button type="button" id="pmEyeBtn" class="pm-eye pm-tool-eye" title="画布吸管：点击后在鞋图上取色，再点一次或按 Esc 取消">
+            <span>吸管</span>
+          </button>
+          <button type="button" id="pmRefBtn" class="pm-eye pm-tool-eye pm-ref-btn" disabled title="多图模式上传参考图后可用：打开参考图窗口，用吸管从参考图取色">
+            <span>参考图色系</span>
+          </button>
+          <button type="button" id="pmResetBtn" class="pm-eye pm-reset" title="重置：清空所有色系与选区操作">
+            <svg viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-3.2-5.6"/><polyline points="17.2 2.4 13.8 4.4 17 6.9"/></svg>
+            <span>重置</span>
+          </button>
+        </div>
+        <div class="pm-picker" id="pmPicker">
+          <div class="pm-pick-body" id="pmPickBody">
+            <div class="pm-sv" id="pmSV"><div class="pm-sv-white"></div><div class="pm-sv-black"></div><div class="pm-sv-cursor" id="pmSVCursor"></div></div>
+            <div class="pm-hue" id="pmHue"><div class="pm-hue-cursor" id="pmHueCursor"></div></div>
+          </div>
+        </div>
+        <div id="pickMatch" class="pm-tool">
+          <div class="pm-hero" id="pmHero">
+            <div class="pm-hero-top"><span>PANTONE<sup>®</sup></span></div>
+            <div class="pm-hero-main"><p id="pmHeroCode">—</p><h3 id="pmHeroName">—</h3></div>
+          </div>
+        </div>
+        <!-- 提取页色卡底部：每款已选用色系一行（左色系+删除，右 HEX/R/G/B） -->
+        <div class="gp-inputs pm-card-inputs" id="pmCardList"></div>
+        <div class="pm-card-acts">
+          <button type="button" id="cwUseBtn" class="cw-use">选用该色系</button>
+          <button type="button" id="cwDownloadBtn" class="cw-btn" disabled title="先点选一个已提取色系">下载</button>
+        </div>
+      </div>
+
+      <!-- ===== 工具二：渐变色系替换（react-best-gradient-color-picker 3.0.14 原生复刻） ===== -->
+      <div class="cwpane hide" data-cwpane="grad">
+        <div class="pm-tools gp-tools-top">
+          <button type="button" id="pmEyeBtnG" class="pm-eye pm-tool-eye" title="画布吸管：点击后在鞋图上取色，再点一次或按 Esc 取消">
+            <span>吸管</span>
+          </button>
+          <div class="gp-seg gp-type-text" id="gpType">
+            <button type="button" data-gptype="linear" class="on">线性</button>
+            <button type="button" data-gptype="radial">径向</button>
+          </div>
+          <button type="button" id="pmResetBtnG" class="pm-eye pm-reset" title="重置：清空所有色系与选区操作">
+            <svg viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-3.2-5.6"/><polyline points="17.2 2.4 13.8 4.4 17 6.9"/></svg>
+            <span>重置</span>
+          </button>
+        </div>
+        <div class="gp" id="gpRoot">
+          <!-- 与提取色系同款取色窗口：SV 取色区 + 色相条 -->
+          <div class="pm-picker" id="gpPicker">
+            <div class="pm-pick-body" id="gpPickBody">
+              <div class="pm-sv" id="gpSV"><div class="pm-sv-white"></div><div class="pm-sv-black"></div><div class="pm-sv-cursor" id="gpSVCursor"></div></div>
+              <div class="pm-hue" id="gpHue"><div class="pm-hue-cursor" id="gpHueCursor"></div></div>
+            </div>
+          </div>
+
+          <!-- 潘通色卡：渐变本体 + 左侧逐行节点文字（与提取色卡同款字体，缩小） -->
+          <div id="gpPickMatch" class="pm-tool gp-pick-match">
+            <div class="pm-hero gp-hero" id="gpHero">
+              <div class="gp-hero-tx" id="gpHeroTx"></div>
+            </div>
+          </div>
+
+          <!-- 色卡下方：添加节点（标题 + 黄色加号）→ 渐变拉杆 → 已选用色系 -->
+          <div class="gp-bar-head">
+            <span class="gp-bar-title">添加节点</span>
+            <button type="button" id="gpAddNode" class="gp-add-node" title="在渐变拉杆上添加一个色系节点">+</button>
+          </div>
+          <div class="gp-bar" id="gpBar"><div class="gp-bar-fill" id="gpBarFill"></div></div>
+
+          <!-- 已选用色系：与提取页同一套列表（每款一行：左色系+删除，右 HEX/R/G/B），点行高亮，「下载」才可用 -->
+          <div class="gp-inputs pm-card-inputs" id="gpCardList"></div>
+          <div class="pm-card-acts">
+            <button type="button" id="cwUseBtnG" class="cw-use">选用该色系</button>
+            <button type="button" id="cwDownloadBtnG" class="cw-btn" disabled title="先点选一个已选用色系">下载</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="cwfoot">
+      <button type="button" id="cwDoneBtn" class="cw-use" title="保存自定义色系的所有操作并退出">完成</button>
+      <button type="button" id="cwCancelBtn" class="cw-btn" title="清除本次自定义色系的所有操作并退出">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 面料原图预览弹窗 500x500 -->
+<div id="previewModal" class="modal hide">
+  <div class="pvbox">
+    <button type="button" id="btnClosePreview" class="mclose pvclose" title="关闭">×</button>
+    <div class="pvimg"><img id="previewImg" alt=""></div>
+    <div class="pvbar" id="previewBar">
+      <button type="button" class="pv-btn" data-act="download">下载</button>
+      <button type="button" class="pv-btn" data-act="use">选用</button>
+      <button type="button" class="pv-btn" data-act="delete">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认小弹窗（面料删除共用） -->
+<div id="confirmModal" class="modal hide">
+  <div class="cfbox">
+    <div class="cfmsg" id="confirmMsg">是否确认删除</div>
+    <div class="cfbtns">
+      <button type="button" id="btnCancelDel" class="cf-btn">取消</button>
+      <button type="button" id="btnConfirmDel" class="cf-btn danger">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 从我的作品中选择图片（鞋图窗口 hover 的「我的作品」） -->
+<div id="worksPickModal" class="modal hide">
+  <div class="wpbox">
+    <div class="wphead">
+      <span>我的作品</span>
+      <button type="button" class="mclose" id="btnCloseWorksPick" title="关闭">×</button>
+    </div>
+    <div class="wpbody" id="worksPickList"></div>
+  </div>
+</div>
+
+<div id="result" class="result hide">
+  <div class="rbox">
+    <div class="rhead"><b id="resultTitle">生成结果</b><span id="resultInfo"></span></div>
+    <div class="rimg">
+      <img id="resultImg" alt="">
+      <div id="cmp" class="cmp hide">
+        <img id="cmpBefore" class="cmp-img">
+        <img id="cmpAfter" class="cmp-img cmp-top">
+        <div class="cmp-line" id="cmpLine"><span class="cmp-knob"></span></div>
+        <span class="cmp-tag left">成片</span>
+        <span class="cmp-tag right" id="cmpTagR">原图</span>
+      </div>
+    </div>
+    <div class="rbar">
+      <button id="btnBase" class="btn sm hide">对比：原图</button>
+      <span class="spacer"></span>
+      <button id="btnSaveResult" class="btn sm">下载 PNG</button>
+      <button id="btnCloseResult" class="btn sm">关闭</button>
+    </div>
+  </div>
+</div>
+<!-- D.SD「选择颜色」色盘弹层：RGB 取色 + 潘通色卡（色系 / 排序 / 搜索 / 确定） -->
+<div id="dsdPickerPop" class="dsd-picker-pop hide">
+  <div class="dsd-tabs" id="dsdTabs">
+    <button type="button" data-dsdtab="rgb" class="on">RGB</button>
+    <button type="button" data-dsdtab="pantone">潘通色</button>
+  </div>
+  <div class="dsd-panes">
+    <div class="dsd-pane" data-dsdpane="rgb">
+      <div class="dsd-sv-row">
+        <div class="dsd-sv" id="dsdSv">
+          <div class="dsd-sv-white"></div>
+          <div class="dsd-sv-black"></div>
+          <div class="dsd-sv-cursor" id="dsdSvCursor"></div>
+        </div>
+        <div class="dsd-hue" id="dsdHue"><div class="dsd-hue-thumb" id="dsdHueThumb"></div></div>
+      </div>
+      <div class="dsd-predefine" id="dsdPredefine"></div>
+      <div class="dsd-actions">
+        <input id="dsdHexInput" class="dsd-hex" type="text" placeholder="" autocomplete="off">
+        <button type="button" id="dsdClearRgb" class="dsd-btn-link">清空</button>
+        <button type="button" id="dsdConfirmRgb" class="dsd-btn-ok">确定</button>
+      </div>
+    </div>
+    <div class="dsd-pane hide" data-dsdpane="pantone">
+      <div class="dsd-cats" id="dsdCats"></div>
+      <div class="dsd-sort">
+        <span>排序：</span>
+        <button type="button" data-dsdsort="1" class="on">色号</button>
+        <button type="button" data-dsdsort="2">明度</button>
+      </div>
+      <div class="dsd-swatches" id="dsdSwatches"></div>
+      <div class="dsd-actions">
+        <input id="dsdSearch" class="dsd-hex" type="text" placeholder="搜索潘通色号" autocomplete="off">
+        <button type="button" id="dsdClearPantone" class="dsd-btn-link">清空</button>
+        <button type="button" id="dsdConfirmPantone" class="dsd-btn-ok">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="dsdSwatchTip" class="dsd-swatch-tip hide">
+  <div class="tip-chip" id="dsdTipChip"></div>
+  <div class="tip-name" id="dsdTipName"></div>
+  <div class="tip-code" id="dsdTipCode"></div>
+</div>
+<!-- 色系拖拽填色：跟随鼠标的色块 ghost -->
+<div id="colorDragGhost" class="color-drag-ghost hide"><span class="cdg-chip" id="cdgChip"></span></div>
+<script src="app.js?v=20261203f"></script>
+</body>
+</html>

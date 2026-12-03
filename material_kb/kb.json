@@ -1,0 +1,41 @@
+{
+  "materials": {
+    "mesh": {
+      "label_cn": "网布/飞织（透空）",
+      "description_en": "open breathable mesh / knit upper with visible see-through perforations",
+      "references": [
+        {
+          "file": "mesh/mesh_merrell_dark.jpg",
+          "source": "Merrell 2026 27秋冬 德训鞋",
+          "feature": "纯网布，细密网眼透空，最干净的单材质参照",
+          "preferred": true
+        },
+        {
+          "file": "mesh/mesh_roa_translucent.jpg",
+          "source": "ROA 2026 27秋冬 都市慢跑",
+          "feature": "半透明飞织网布，透空感最强，能透见内部结构",
+          "preferred": true
+        },
+        {
+          "file": "mesh/mesh_colehaan_knit.jpg",
+          "source": "Cole Haan 2026 27秋冬 都市慢跑",
+          "feature": "飞织网布，前掌透空清晰，分区编织密度变化",
+          "preferred": false
+        },
+        {
+          "file": "mesh/mesh_swims_light.jpg",
+          "source": "Swims 2026 27秋冬 小白鞋",
+          "feature": "浅色飞织网布，透空明显，浅色系参照",
+          "preferred": false
+        },
+        {
+          "file": "mesh/mesh_hugoboss_knit.jpg",
+          "source": "HUGO BOSS 2026 27秋冬 都市慢跑",
+          "feature": "飞织网布高帮，网眼细密，高帮/袜套式参照",
+          "preferred": false
+        }
+      ]
+    }
+  },
+  "usage_note": "参照图仅作材质视觉参照（让模型学会'网布=透空孔洞'），鞋型/颜色/款式必须照原图。prompt 中需强约束不要学走参照鞋的款式与 logo。"
+}

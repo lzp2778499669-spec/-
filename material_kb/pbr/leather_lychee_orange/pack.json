@@ -1,0 +1,37 @@
+{
+  "name": "leather_lychee_orange",
+  "label": "橙红荔枝纹皮革",
+  "category": "皮革",
+  "note": "用户提供的 7 通道包（底图+normal/glossiness/displacement/ao/reflection/curvature），512×512",
+  "default_tile": 300,
+  "normal_space": "opengl",
+  "size": [
+    512,
+    512
+  ],
+  "channels": [
+    "albedo",
+    "ao",
+    "curvature",
+    "height",
+    "normal",
+    "reflection",
+    "roughness"
+  ],
+  "channel_from": {
+    "albedo": "源底图",
+    "normal": "normal-map",
+    "roughness": "255-glossiness",
+    "height": "displacement-map",
+    "ao": "ao-map",
+    "reflection": "reflection-map",
+    "curvature": "curvature-map"
+  },
+  "ao_derived": false,
+  "render": {
+    "reimpose": 0.55,
+    "nmix": 0.8,
+    "bright_match": false
+  },
+  "source": "C:\\Users\\LINZHANPENG/Desktop/新建文件夹 (4)/新建文件夹\\新建文件夹 (7)"
+}

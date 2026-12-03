@@ -1,0 +1,219 @@
+[
+ {
+  "name": "棕色压花皮革",
+  "file": "leather_emboss.jpg",
+  "category": "皮革",
+  "pack": "leather_emboss",
+  "tile": "_seam/leather_emboss.jpg"
+ },
+ {
+  "name": "棕鳄纹方格皮革",
+  "file": "leather_tile.jpg",
+  "category": "皮革",
+  "pack": "leather_tile",
+  "tile": "_seam/leather_tile.jpg"
+ },
+ {
+  "name": "焦糖麂皮（素面）",
+  "file": "suede_plain.jpg",
+  "category": "麂皮",
+  "pack": "suede_plain",
+  "tile": "_seam/suede_plain.jpg"
+ },
+ {
+  "name": "焦糖麂皮（方形绗缝）",
+  "file": "suede_quilt.jpg",
+  "category": "麂皮",
+  "pack": "suede_quilt",
+  "tile": "_seam/suede_quilt.jpg"
+ },
+ {
+  "name": "黑色网眼",
+  "file": "mesh_black.jpg",
+  "category": "网布",
+  "pack": "mesh_black",
+  "tile": "_seam/mesh_black.jpg"
+ },
+ {
+  "name": "白色网眼",
+  "file": "mesh_white.jpg",
+  "category": "网布",
+  "pack": "mesh_white",
+  "tile": "_seam/mesh_white.jpg"
+ },
+ {
+  "name": "蓝色华夫格",
+  "file": "mesh_blue_waffle.jpg",
+  "category": "网布",
+  "pack": "mesh_blue_waffle",
+  "tile": "_seam/mesh_blue_waffle.jpg"
+ },
+ {
+  "name": "米白短毛",
+  "file": "fur_cream.jpg",
+  "category": "皮草",
+  "pack": "fur_cream",
+  "tile": "_seam/fur_cream.jpg"
+ },
+ {
+  "name": "棕白横条毛",
+  "file": "fur_stripe.jpg",
+  "category": "皮草",
+  "pack": "fur_stripe",
+  "tile": "_seam/fur_stripe.jpg"
+ },
+ {
+  "name": "深蓝牛仔皮革编织纹",
+  "file": "leather_denim_weave.jpg",
+  "category": "皮革",
+  "pack": "leather_denim_weave",
+  "tile": "_seam/leather_denim_weave.jpg"
+ },
+ {
+  "name": "橙红荔枝纹皮革",
+  "file": "leather_lychee_orange.jpg",
+  "category": "皮革",
+  "pack": "leather_lychee_orange",
+  "tile": "_seam/leather_lychee_orange.jpg"
+ },
+ {
+  "name": "棕橙漆皮皱纹",
+  "file": "leather_patent_wrinkle.jpg",
+  "category": "皮革",
+  "pack": "leather_patent_wrinkle",
+  "tile": "_seam/leather_patent_wrinkle.jpg"
+ },
+ {
+  "name": "棕色磨砂麂皮",
+  "file": "suede_matte_brown.jpg",
+  "category": "麂皮",
+  "pack": "suede_matte_brown",
+  "tile": "_seam/suede_matte_brown.jpg"
+ },
+ {
+  "name": "米白人字纹编织",
+  "file": "textile_herringbone_cream.jpg",
+  "category": "纺织",
+  "pack": "textile_herringbone_cream",
+  "tile": "_seam/textile_herringbone_cream.jpg"
+ },
+ {
+  "name": "深蓝牛仔布纹",
+  "file": "textile_denim_blue.jpg",
+  "category": "纺织",
+  "pack": "textile_denim_blue",
+  "tile": "_seam/textile_denim_blue.jpg"
+ },
+ {
+  "name": "米黄细纹亚麻布",
+  "file": "textile_linen_beige.jpg",
+  "category": "纺织",
+  "pack": "textile_linen_beige",
+  "tile": "_seam/textile_linen_beige.jpg"
+ },
+ {
+  "name": "浅棕粗草编藤织",
+  "file": "textile_straw_wicker.jpg",
+  "category": "纺织",
+  "pack": "textile_straw_wicker",
+  "tile": "_seam/textile_straw_wicker.jpg"
+ },
+ {
+  "name": "深棕人字纹麻编",
+  "file": "textile_herringbone_brown.jpg",
+  "category": "纺织",
+  "pack": "textile_herringbone_brown",
+  "tile": "_seam/textile_herringbone_brown.jpg"
+ },
+ {
+  "name": "橙棕划痕皮革",
+  "file": "leather_scratch_orange.jpg",
+  "category": "皮革",
+  "pack": "leather_scratch_orange",
+  "tile": "_seam/leather_scratch_orange.jpg"
+ },
+ {
+  "name": "棕褐荔枝纹皮革",
+  "file": "leather_lychee_brown.jpg",
+  "category": "皮革",
+  "pack": "leather_lychee_brown",
+  "tile": "_seam/leather_lychee_brown.jpg"
+ },
+ {
+  "name": "米白立体肌理针织",
+  "file": "textile_knit_cream.jpg",
+  "category": "纺织",
+  "pack": "textile_knit_cream",
+  "tile": "_seam/textile_knit_cream.jpg"
+ },
+ {
+  "name": "浅蓝亚麻布纹",
+  "file": "textile_linen_lightblue.jpg",
+  "category": "纺织",
+  "pack": "textile_linen_lightblue",
+  "tile": "_seam/textile_linen_lightblue.jpg"
+ },
+ {
+  "name": "米白素色亚麻布",
+  "file": "textile_linen_white.jpg",
+  "category": "纺织",
+  "pack": "textile_linen_white",
+  "tile": "_seam/textile_linen_white.jpg"
+ },
+ {
+  "name": "本白帆布织纹",
+  "file": "textile_canvas_natural.jpg",
+  "category": "纺织",
+  "pack": "textile_canvas_natural",
+  "tile": "_seam/textile_canvas_natural.jpg"
+ },
+ {
+  "name": "银灰长毛皮草",
+  "file": "fur_silver_long.jpg",
+  "category": "皮草",
+  "pack": "fur_silver_long",
+  "tile": "_seam/fur_silver_long.jpg"
+ },
+ {
+  "name": "米色纸绳编织",
+  "file": "textile_rope_beige.jpg",
+  "category": "纺织",
+  "pack": "textile_rope_beige",
+  "tile": "_seam/textile_rope_beige.jpg"
+ },
+ {
+  "name": "酒红斜纹编织皮革",
+  "file": "leather_basket_burgundy.jpg",
+  "category": "皮革",
+  "pack": "leather_basket_burgundy",
+  "tile": "_seam/leather_basket_burgundy.jpg"
+ },
+ {
+  "name": "米白短绒羊羔抓绒",
+  "file": "fur_sherpa_cream.jpg",
+  "category": "皮草",
+  "pack": "fur_sherpa_cream",
+  "tile": "_seam/fur_sherpa_cream.jpg"
+ },
+ {
+  "name": "深棕短绒羊羔卷毛",
+  "file": "fur_curly_brown.jpg",
+  "category": "皮草",
+  "pack": "fur_curly_brown",
+  "tile": "_seam/fur_curly_brown.jpg"
+ },
+ {
+  "name": "浅粉米短绒羊羔卷毛",
+  "file": "fur_curly_blush.jpg",
+  "category": "皮草",
+  "pack": "fur_curly_blush",
+  "tile": "_seam/fur_curly_blush.jpg"
+ },
+ {
+  "name": "深灰长毛皮草",
+  "file": "fur_gray_long.jpg",
+  "category": "皮草",
+  "pack": "fur_gray_long",
+  "tile": "_seam/fur_gray_long.jpg"
+ }
+]
