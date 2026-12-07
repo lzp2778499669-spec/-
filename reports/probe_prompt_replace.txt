@@ -1,0 +1,13 @@
+[REPLACE FABRIC IN MARKED WHITE AREAS — ONE PASS]
+Figure 1 = original shoe: geometry, sole tread, stitching, laces, camera, lighting, before the fabric change. Each region has TARGET + SWATCH + MASK (+ AO / RELIEF where labelled). Trust the labels.
+REGION 1/1 "棕褐荔枝纹皮革·midsole#1": F2=marked original | SWATCH F3 | MASK F4 (white=fabric) AO F5 RELIEF F6
+
+[RULE] Figure 1 is the light and geometry reference. Place each region's SWATCH at its own scale/rotation into its own WHITE mask at full opacity, right up to the mask edge; GREY mask pixels are the soft transition ring — fade the fabric out there; BLACK stays pixel-identical. There are 1 regions — each region's swatch belongs only inside its own mask. Build the fabric's REAL relief from its swatch: weave cells, lychee fissures, mesh pores, braid cords, pile — small broken highlights on crowns, dark valleys, contact shadows, compressed where the panel turns away. AO / RELIEF figures guide shading and bump direction; their grey stays out of the colour. Carry every boundary (shoe / adjacent region / other material) to a natural seam shadow with a soft fabric edge. Keep every sole tread, stitch, seam, eyelet and outline as Figure 1; same shoe, camera, pose; outside the mask identical to Figure 1.
+
+[BUILD ORDER]
+  Region "棕褐荔枝纹皮革·midsole#1" [TARGET Figure 2] ← swatch Figure 3, mask Figure 4, AO Figure 5, RELIEF Figure 6 (white mask x 1–98%, y 70–87%, 8.1% of frame):
+    MATERIAL = 棕褐荔枝纹皮革 (leather)
+
+
+Material physics + surface relief (measured from Figure 2 target and Figure 1 source region; texture / light / perceived depth follow the fabric, the shoe's construction stays EXACTLY as drawn):
+- The target material is natural hide leather (smooth grain finish): natural hide: a tight irregular grain over dense fiber, semi-mirror specular that follows the panel curvature, gentle color variation across the hide, soft rounded creases, edges that thin out slightly. Measured surface: has a light perforated/embossed relief; moderate sheen; fine visible texture. Render it as real hide: highlight bands run along the convex panels, every crease and seam carries a clean shadow, grain density varies slightly across the panel instead of tiling evenly, and the surface stays stiff — it must not drape or wrinkle like cloth. Replace the open mesh with a solid leather: close up the perforations into a smooth continuous surface, add moderate highlights that follow the curvature, and restore firm structural support.

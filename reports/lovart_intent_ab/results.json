@@ -1,0 +1,18 @@
+[
+ {
+  "arm": "engineer",
+  "ok": true,
+  "wall": 34.9,
+  "prompt_chars": 1790,
+  "upstream": "http://192.168.2.210:18080/generate_image",
+  "path": "flow"
+ },
+ {
+  "arm": "intent",
+  "ok": true,
+  "wall": 38.2,
+  "prompt_chars": 3193,
+  "upstream": "http://192.168.2.210:18083/generate_image",
+  "path": "flow"
+ }
+]

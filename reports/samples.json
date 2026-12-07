@@ -1,64 +1,133 @@
 {
  "samples": [
   {
-   "id": "c01",
+   "id": "syn-ue-01",
+   "page": "color",
+   "base": "samples/c07/base.png",
+   "final": "samples/c07/final.png",
+   "mask": "samples/_synthetic/syn-ue-01_mask.png",
+   "tag": [
+    "uncovered_edge"
+   ],
+   "synthetic": true,
+   "source": "c07-g1",
+   "note": "mask 外扩 8px：真实边界外的像素没被模型画到，露出底图",
+   "target_hex": "#E8B923",
+   "base_key": "A",
+   "part": "leather"
+  },
+  {
+   "id": "syn-ue-02",
+   "page": "color",
+   "base": "samples/c16/base.png",
+   "final": "samples/c16/final.png",
+   "mask": "samples/_synthetic/syn-ue-02_mask.png",
+   "tag": [
+    "uncovered_edge"
+   ],
+   "synthetic": true,
+   "source": "c16-g1",
+   "note": "白底灰白鞋改近黑，mask 外扩 10px：浅底上的漏画最刺眼",
+   "target_hex": "#141414",
+   "base_key": "B",
+   "part": "leather"
+  },
+  {
+   "id": "syn-ue-03",
+   "page": "color",
+   "base": "samples/c19/base.png",
+   "final": "samples/c19/final.png",
+   "mask": "samples/_synthetic/syn-ue-03_mask.png",
+   "tag": [
+    "uncovered_edge"
+   ],
+   "synthetic": true,
+   "source": "c19-g1",
+   "note": "白中底改黑长条区域，mask 外扩 12px：齿纹阴影处边界生硬",
+   "target_hex": "#2B2B2B",
+   "base_key": "B",
+   "part": "midsole"
+  },
+  {
+   "id": "syn-ue-04",
+   "page": "fabric",
+   "base": "samples/f01/base.png",
+   "final": "samples/f01/final.png",
+   "mask": "samples/_synthetic/syn-ue-04_mask.png",
+   "tag": [
+    "uncovered_edge",
+    "fabric_relief"
+   ],
+   "synthetic": true,
+   "source": "f01-g1",
+   "note": "面料荔枝纹，mask 外扩 6px：贴边处露出原皮革",
+   "pack": "leather_lychee_brown",
+   "base_key": "A",
+   "part": "leather"
+  },
+  {
+   "id": "syn-um-01",
    "page": "color",
    "base": "samples/c01/base.png",
    "final": "samples/c01/final.png",
-   "mask": "samples/c01/mask.png",
-   "target_hex": "#D8C5B4",
-   "wall_clock_s": 96.8,
-   "n_calls": 1,
-   "prompt_chars": 6741,
-   "n_images": 10
+   "mask": "samples/_synthetic/syn-um-01_mask.png",
+   "tag": [
+    "unrecognized_manual"
+   ],
+   "synthetic": true,
+   "source": "c01",
+   "note": "用户手绘只圈住鞋面一小块：分割模型不会给出这种孤立小选区",
+   "target_hex": "#D8C5B4"
   },
   {
-   "id": "c02",
+   "id": "syn-um-02",
    "page": "color",
-   "base": "samples/c02/base.png",
-   "final": "samples/c02/final.png",
-   "mask": "samples/c02/mask.png",
-   "target_hex": "#B03A2E",
-   "wall_clock_s": 122.8,
-   "n_calls": 1,
-   "prompt_chars": 6741,
-   "n_images": 10
+   "base": "samples/c17/base.png",
+   "final": "samples/c17/final.png",
+   "mask": "samples/_synthetic/syn-um-02_mask.png",
+   "tag": [
+    "unrecognized_manual"
+   ],
+   "synthetic": true,
+   "source": "c17-g1",
+   "note": "白底深红鞋面手绘小块：小面积硬上，需强制裁剪重绘",
+   "target_hex": "#8B1A1A",
+   "base_key": "B",
+   "part": "leather"
   },
   {
-   "id": "c03",
-   "page": "color",
-   "base": "samples/c03/base.png",
-   "final": "samples/c03/final.png",
-   "mask": "samples/c03/mask.png",
-   "target_hex": "#1B3A5C",
-   "wall_clock_s": 68.6,
-   "n_calls": 1,
-   "prompt_chars": 6741,
-   "n_images": 10
+   "id": "syn-um-03",
+   "page": "fabric",
+   "base": "samples/f05/base.png",
+   "final": "samples/f05/final.png",
+   "mask": "samples/_synthetic/syn-um-03_mask.png",
+   "tag": [
+    "unrecognized_manual",
+    "fabric_relief"
+   ],
+   "synthetic": true,
+   "source": "f05-g1",
+   "note": "人字纹布鞋面手绘小块：面料侧未识别选区",
+   "pack": "textile_herringbone_cream",
+   "base_key": "B",
+   "part": "leather"
   },
   {
-   "id": "c04",
-   "page": "color",
-   "base": "samples/c04/base.png",
-   "final": "samples/c04/final.png",
-   "mask": "samples/c04/mask.png",
-   "target_hex": "#2E7D32",
-   "wall_clock_s": 85.4,
-   "n_calls": 1,
-   "prompt_chars": 6741,
-   "n_images": 10
-  },
-  {
-   "id": "c05",
-   "page": "color",
-   "base": "samples/c05/base.png",
-   "final": "samples/c05/final.png",
-   "mask": "samples/c05/mask.png",
-   "target_hex": "#F2F2F0",
-   "wall_clock_s": 84.6,
-   "n_calls": 1,
-   "prompt_chars": 6741,
-   "n_images": 10
+   "id": "syn-um-04",
+   "page": "fabric",
+   "base": "samples/f07/base.png",
+   "final": "samples/f07/final.png",
+   "mask": "samples/_synthetic/syn-um-04_mask.png",
+   "tag": [
+    "unrecognized_manual",
+    "fabric_relief"
+   ],
+   "synthetic": true,
+   "source": "f07-g1",
+   "note": "白网布区手绘小块：同色不同纹，分割最易漏",
+   "pack": "mesh_white",
+   "base_key": "B",
+   "part": "mesh"
   },
   {
    "id": "c06-g1",
@@ -69,11 +138,12 @@
    "base_key": "A",
    "part": "leather",
    "note": "近黑：明度极值，模型最爱留高光",
-   "wall_clock_s": 82.1,
+   "wall_clock_s": 103.4,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#141414"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#141414",
+   "tag": []
   },
   {
    "id": "c07-g1",
@@ -84,11 +154,12 @@
    "base_key": "A",
    "part": "leather",
    "note": "高饱和黄：色相最难，容易漂成土黄",
-   "wall_clock_s": 99.4,
+   "wall_clock_s": 88.1,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#E8B923"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#E8B923",
+   "tag": []
   },
   {
    "id": "c08-g1",
@@ -99,11 +170,12 @@
    "base_key": "A",
    "part": "mesh",
    "note": "半透网布浅色：透空结构会露出底色",
-   "wall_clock_s": 65.9,
+   "wall_clock_s": 78.0,
    "n_calls": 1,
-   "prompt_chars": 6753,
-   "n_images": 10,
-   "target_hex": "#E6D3B3"
+   "prompt_chars": 2058,
+   "n_images": 7,
+   "target_hex": "#E6D3B3",
+   "tag": []
   },
   {
    "id": "c09-g1",
@@ -114,11 +186,12 @@
    "base_key": "A",
    "part": "mesh",
    "note": "半透网布深色：透空+深色，最容易漏",
-   "wall_clock_s": 92.9,
+   "wall_clock_s": 77.3,
    "n_calls": 1,
-   "prompt_chars": 6753,
-   "n_images": 10,
-   "target_hex": "#22324A"
+   "prompt_chars": 2058,
+   "n_images": 7,
+   "target_hex": "#22324A",
+   "tag": []
   },
   {
    "id": "c10-g1",
@@ -129,11 +202,12 @@
    "base_key": "A",
    "part": "outsole",
    "note": "橡胶外底：小面积+深暗部，独立部件",
-   "wall_clock_s": 73.9,
+   "wall_clock_s": 81.0,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#B5651D"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#B5651D",
+   "tag": []
   },
   {
    "id": "c11-g1",
@@ -144,11 +218,12 @@
    "base_key": "A",
    "part": "lining",
    "note": "内衬：被皮革包住的小区域，残留高发",
-   "wall_clock_s": 76.5,
+   "wall_clock_s": 94.5,
    "n_calls": 1,
-   "prompt_chars": 6759,
-   "n_images": 10,
-   "target_hex": "#7A2E4A"
+   "prompt_chars": 2062,
+   "n_images": 7,
+   "target_hex": "#7A2E4A",
+   "tag": []
   },
   {
    "id": "c12-g1",
@@ -159,11 +234,14 @@
    "base_key": "A",
    "part": "leather",
    "note": "2 组同时改：皮革与鞋底颜色不同，测原图残留",
-   "wall_clock_s": 72.5,
+   "wall_clock_s": 87.4,
    "n_calls": 1,
-   "prompt_chars": 7265,
-   "n_images": 13,
-   "target_hex": "#1B3A5C"
+   "prompt_chars": 2335,
+   "n_images": 10,
+   "target_hex": "#1B3A5C",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c12-g2",
@@ -174,11 +252,14 @@
    "base_key": "A",
    "part": "outsole",
    "note": "2 组同时改：皮革与鞋底颜色不同，测原图残留",
-   "wall_clock_s": 72.5,
+   "wall_clock_s": 87.4,
    "n_calls": 1,
-   "prompt_chars": 7265,
-   "n_images": 13,
-   "target_hex": "#141414"
+   "prompt_chars": 2335,
+   "n_images": 10,
+   "target_hex": "#141414",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c13-g1",
@@ -189,11 +270,14 @@
    "base_key": "A",
    "part": "leather",
    "note": "3 组同时改：皮革+网布+中底，测多组串色",
-   "wall_clock_s": 68.0,
+   "wall_clock_s": 93.2,
    "n_calls": 1,
-   "prompt_chars": 7767,
-   "n_images": 16,
-   "target_hex": "#C0392B"
+   "prompt_chars": 2608,
+   "n_images": 13,
+   "target_hex": "#C0392B",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c13-g2",
@@ -204,11 +288,14 @@
    "base_key": "A",
    "part": "mesh",
    "note": "3 组同时改：皮革+网布+中底，测多组串色",
-   "wall_clock_s": 68.0,
+   "wall_clock_s": 93.2,
    "n_calls": 1,
-   "prompt_chars": 7767,
-   "n_images": 16,
-   "target_hex": "#E6D3B3"
+   "prompt_chars": 2608,
+   "n_images": 13,
+   "target_hex": "#E6D3B3",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c13-g3",
@@ -219,11 +306,14 @@
    "base_key": "A",
    "part": "midsole",
    "note": "3 组同时改：皮革+网布+中底，测多组串色",
-   "wall_clock_s": 68.0,
+   "wall_clock_s": 93.2,
    "n_calls": 1,
-   "prompt_chars": 7767,
-   "n_images": 16,
-   "target_hex": "#F0EDE6"
+   "prompt_chars": 2608,
+   "n_images": 13,
+   "target_hex": "#F0EDE6",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c14-g1",
@@ -234,11 +324,14 @@
    "base_key": "A",
    "part": "leather",
    "note": "鞋带膨胀 12px 咬进皮革：相交处听谁的",
-   "wall_clock_s": 77.9,
+   "wall_clock_s": 106.9,
    "n_calls": 1,
-   "prompt_chars": 7256,
-   "n_images": 13,
-   "target_hex": "#1B3A5C"
+   "prompt_chars": 2329,
+   "n_images": 10,
+   "target_hex": "#1B3A5C",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c14-g2",
@@ -249,11 +342,14 @@
    "base_key": "A",
    "part": "lace",
    "note": "鞋带膨胀 12px 咬进皮革：相交处听谁的",
-   "wall_clock_s": 77.9,
+   "wall_clock_s": 106.9,
    "n_calls": 1,
-   "prompt_chars": 7256,
-   "n_images": 13,
-   "target_hex": "#F2F2F0"
+   "prompt_chars": 2329,
+   "n_images": 10,
+   "target_hex": "#F2F2F0",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c15-g1",
@@ -264,11 +360,14 @@
    "base_key": "A",
    "part": "leather",
    "note": "内衬膨胀咬进皮革：天然重叠区的归属",
-   "wall_clock_s": 75.2,
+   "wall_clock_s": 97.1,
    "n_calls": 1,
-   "prompt_chars": 7262,
-   "n_images": 13,
-   "target_hex": "#C0392B"
+   "prompt_chars": 2333,
+   "n_images": 10,
+   "target_hex": "#C0392B",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c15-g2",
@@ -279,11 +378,14 @@
    "base_key": "A",
    "part": "lining",
    "note": "内衬膨胀咬进皮革：天然重叠区的归属",
-   "wall_clock_s": 75.2,
+   "wall_clock_s": 97.1,
    "n_calls": 1,
-   "prompt_chars": 7262,
-   "n_images": 13,
-   "target_hex": "#E6D3B3"
+   "prompt_chars": 2333,
+   "n_images": 10,
+   "target_hex": "#E6D3B3",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c16-g1",
@@ -294,11 +396,12 @@
    "base_key": "B",
    "part": "leather",
    "note": "白底灰白鞋改近黑：边缘溢出最刺眼",
-   "wall_clock_s": 100.3,
+   "wall_clock_s": 127.8,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#141414"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#141414",
+   "tag": []
   },
   {
    "id": "c17-g1",
@@ -309,11 +412,12 @@
    "base_key": "B",
    "part": "leather",
    "note": "白底深红：中间明度，看色相保真",
-   "wall_clock_s": 80.3,
+   "wall_clock_s": 104.6,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#8B1A1A"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#8B1A1A",
+   "tag": []
   },
   {
    "id": "c18-g1",
@@ -324,11 +428,12 @@
    "base_key": "B",
    "part": "leather",
    "note": "白→白：零变化对照，测「无谓改动」",
-   "wall_clock_s": 83.5,
+   "wall_clock_s": 110.5,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#FFFFFF"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#FFFFFF",
+   "tag": []
   },
   {
    "id": "c19-g1",
@@ -339,11 +444,12 @@
    "base_key": "B",
    "part": "midsole",
    "note": "白中底改黑：长条大区域+齿纹阴影",
-   "wall_clock_s": 67.4,
+   "wall_clock_s": 90.4,
    "n_calls": 1,
-   "prompt_chars": 6762,
-   "n_images": 10,
-   "target_hex": "#2B2B2B"
+   "prompt_chars": 2064,
+   "n_images": 7,
+   "target_hex": "#2B2B2B",
+   "tag": []
   },
   {
    "id": "c20-g1",
@@ -354,11 +460,14 @@
    "base_key": "B",
    "part": "leather",
    "note": "白底 2 组：深绿鞋面+米中底",
-   "wall_clock_s": 85.6,
+   "wall_clock_s": 147.8,
    "n_calls": 1,
-   "prompt_chars": 7265,
-   "n_images": 13,
-   "target_hex": "#2E7D32"
+   "prompt_chars": 2335,
+   "n_images": 10,
+   "target_hex": "#2E7D32",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c20-g2",
@@ -369,11 +478,14 @@
    "base_key": "B",
    "part": "midsole",
    "note": "白底 2 组：深绿鞋面+米中底",
-   "wall_clock_s": 85.6,
+   "wall_clock_s": 147.8,
    "n_calls": 1,
-   "prompt_chars": 7265,
-   "n_images": 13,
-   "target_hex": "#EFE7D8"
+   "prompt_chars": 2335,
+   "n_images": 10,
+   "target_hex": "#EFE7D8",
+   "tag": [
+    "color_multi_seam"
+   ]
   },
   {
    "id": "c21-g1",
@@ -384,11 +496,12 @@
    "base_key": "B",
    "part": "mesh",
    "note": "白底网布深蓝：透空骨架+白底",
-   "wall_clock_s": 88.3,
+   "wall_clock_s": 124.3,
    "n_calls": 1,
-   "prompt_chars": 6753,
-   "n_images": 10,
-   "target_hex": "#1B3A5C"
+   "prompt_chars": 2058,
+   "n_images": 7,
+   "target_hex": "#1B3A5C",
+   "tag": []
   },
   {
    "id": "f01-g1",
@@ -399,10 +512,10 @@
    "base_key": "A",
    "part": "leather",
    "note": "皮革区贴荔枝纹皮革：基准",
-   "wall_clock_s": 67.9,
+   "wall_clock_s": 93.2,
    "n_calls": 1,
-   "prompt_chars": 12026,
-   "n_images": 37,
+   "prompt_chars": 2482,
+   "n_images": 11,
    "pack": "leather_lychee_brown"
   },
   {
@@ -414,10 +527,10 @@
    "base_key": "A",
    "part": "leather",
    "note": "同一选区换绒面：材质换了还要像长在鞋上",
-   "wall_clock_s": 68.2,
+   "wall_clock_s": 86.4,
    "n_calls": 1,
-   "prompt_chars": 11870,
-   "n_images": 37,
+   "prompt_chars": 2345,
+   "n_images": 11,
    "pack": "suede_matte_brown"
   },
   {
@@ -429,10 +542,10 @@
    "base_key": "A",
    "part": "leather",
    "note": "同一选区换透空网布：最难的一档",
-   "wall_clock_s": 75.9,
+   "wall_clock_s": 117.1,
    "n_calls": 1,
-   "prompt_chars": 12416,
-   "n_images": 36,
+   "prompt_chars": 2429,
+   "n_images": 11,
    "pack": "mesh_white"
   },
   {
@@ -444,10 +557,10 @@
    "base_key": "A",
    "part": "leather",
    "note": "2 组 2 材质：皮革鞋面+网布外底，测分组不串味",
-   "wall_clock_s": 83.7,
+   "wall_clock_s": 129.2,
    "n_calls": 1,
-   "prompt_chars": 16385,
-   "n_images": 54,
+   "prompt_chars": 2446,
+   "n_images": 16,
    "pack": "leather_lychee_orange"
   },
   {
@@ -459,10 +572,10 @@
    "base_key": "A",
    "part": "outsole",
    "note": "2 组 2 材质：皮革鞋面+网布外底，测分组不串味",
-   "wall_clock_s": 83.7,
+   "wall_clock_s": 129.2,
    "n_calls": 1,
-   "prompt_chars": 16385,
-   "n_images": 54,
+   "prompt_chars": 2446,
+   "n_images": 16,
    "pack": "mesh_black"
   },
   {
@@ -474,10 +587,10 @@
    "base_key": "B",
    "part": "leather",
    "note": "白底鞋面贴人字纹布：浅色布+白底",
-   "wall_clock_s": 143.7,
+   "wall_clock_s": 88.5,
    "n_calls": 1,
-   "prompt_chars": 11426,
-   "n_images": 37,
+   "prompt_chars": 2408,
+   "n_images": 11,
    "pack": "textile_herringbone_cream"
   },
   {
@@ -489,10 +602,10 @@
    "base_key": "B",
    "part": "midsole",
    "note": "白中底贴皮革：跨材质换到发泡层",
-   "wall_clock_s": 88.6,
+   "wall_clock_s": 146.6,
    "n_calls": 1,
-   "prompt_chars": 12059,
-   "n_images": 37,
+   "prompt_chars": 2481,
+   "n_images": 11,
    "pack": "leather_lychee_brown"
   },
   {
@@ -504,10 +617,10 @@
    "base_key": "B",
    "part": "mesh",
    "note": "白底网布区贴白网布：同色不同纹",
-   "wall_clock_s": 101.2,
+   "wall_clock_s": 99.5,
    "n_calls": 1,
-   "prompt_chars": 12406,
-   "n_images": 36,
+   "prompt_chars": 2494,
+   "n_images": 11,
    "pack": "mesh_white"
   },
   {
@@ -519,11 +632,71 @@
    "base_key": "A",
    "part": "lining",
    "note": "内衬贴绗缝绒面：被包住的小区域",
-   "wall_clock_s": 118.8,
+   "wall_clock_s": 95.3,
    "n_calls": 1,
-   "prompt_chars": 11679,
-   "n_images": 37,
+   "prompt_chars": 2402,
+   "n_images": 11,
    "pack": "suede_quilt"
+  },
+  {
+   "id": "c01",
+   "page": "color",
+   "base": "samples/c01/base.png",
+   "final": "samples/c01/final.png",
+   "mask": "samples/c01/mask.png",
+   "target_hex": "#D8C5B4",
+   "wall_clock_s": 345.4,
+   "n_calls": 1,
+   "prompt_chars": 2050,
+   "n_images": 7
+  },
+  {
+   "id": "c03",
+   "page": "color",
+   "base": "samples/c03/base.png",
+   "final": "samples/c03/final.png",
+   "mask": "samples/c03/mask.png",
+   "target_hex": "#1B3A5C",
+   "wall_clock_s": 427.3,
+   "n_calls": 1,
+   "prompt_chars": 2050,
+   "n_images": 7
+  },
+  {
+   "id": "c04",
+   "page": "color",
+   "base": "samples/c04/base.png",
+   "final": "samples/c04/final.png",
+   "mask": "samples/c04/mask.png",
+   "target_hex": "#2E7D32",
+   "wall_clock_s": 115.9,
+   "n_calls": 1,
+   "prompt_chars": 2050,
+   "n_images": 7
+  },
+  {
+   "id": "c05",
+   "page": "color",
+   "base": "samples/c05/base.png",
+   "final": "samples/c05/final.png",
+   "mask": "samples/c05/mask.png",
+   "target_hex": "#F2F2F0",
+   "wall_clock_s": 80.2,
+   "n_calls": 1,
+   "prompt_chars": 2050,
+   "n_images": 7
+  },
+  {
+   "id": "c02",
+   "page": "color",
+   "base": "samples/c02/base.png",
+   "final": "samples/c02/final.png",
+   "mask": "samples/c02/mask.png",
+   "target_hex": "#B03A2E",
+   "wall_clock_s": 102.0,
+   "n_calls": 1,
+   "prompt_chars": 6048,
+   "n_images": 8
   }
  ]
 }

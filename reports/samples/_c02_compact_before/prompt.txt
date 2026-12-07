@@ -1,0 +1,30 @@
+[TASK: RECOLOUR MARKED AREAS — ONE PASS]
+Figure 1 = original shoe: geometry, sole tread, stitching, logos, laces, camera and studio light.
+Change diffuse colour; keep Figure 1's lighting, shading and texture.
+REGION 1/1 "皮革·色系": F2=marked original | CARD F3 | MASK F4 (white=recolour) | MATERIAL F5
+
+[RULES]
+R1 Swap the panel's albedo for its colour card; the same light stays visible: lit faces stay lit,
+   folds, seams and contact shadows keep their shading. Specular stays near-white and keeps shape.
+R2 Dye pools deeper in creases, stitch grooves, mesh openings and recesses; lit crowns are lighter.
+   Pores, grain, weave, emboss and stitch rows stay readable on light and dark colours.
+R3 Same shoe, camera, light direction, shadow depth and highlight positions as Figure 1.
+R4 Each of the 1 regions has its own target, card and mask. Work one triple at a time.
+   White mask pixels = recolour (includes a blend ring outside the selection); black = keep.
+R5 Colour card modes: SOLID = one dye colour; LINEAR = colour shifts along the card's direction
+   and stops; RADIAL = colour radiates centre to edge. The gradient follows the panel's form.
+R6 Judge each region's material from its MATERIAL REFERENCE figure: leather (tight white highlight,
+   dye in creases), PU film (hard even highlight), textile (yarn valleys dyed, crowns lighter),
+   fur (broken glints), rubber/EVA (broad soft highlight).
+R7 At every boundary — region to shoe and region to region — carry the colour to the line with a
+   natural shading transition. Grey feather pixels at the mask edge belong to the region.
+
+[BUILD ORDER]
+Figure 1 shows the original light; apply these colours to it.
+  Region "皮革·色系" [TARGET Figure 2] ← COLOUR CARD Figure 3, mask Figure 4:
+    MATERIAL REFERENCE F5 = this region's original pixels.
+    COLOUR = SOLID #B03A2E at 0%.
+
+OUTPUT: clean product photo. All 1 regions use their own colour; material matches its
+REFERENCE; original texture, stitches, logo and sole tread intact; highlights white, dye deeper
+in creases, clean boundaries.

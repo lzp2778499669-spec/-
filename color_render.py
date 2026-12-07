@@ -536,17 +536,39 @@ def correct(img: Image.Image, base: Image.Image, items: list[dict]) -> tuple[Ima
             c_ai = float(np.hypot(a[stat], b[stat]).mean())
             c_cd = float(np.hypot(ca[stat], cb[stat]).mean())
             c_cap = float(np.percentile(np.hypot(ca[stat], cb[stat]), 95)) * 1.15 + 1.0
-            # 只做「彩度归位」：按色卡/成片的平均彩度比值等比缩放，色相不动。
-            # 不旋转色相 —— 渐变选区（中底紫→金）的平均色相本身没有意义，
-            # 一转就会把渐变的两端一起拧掉。
-            k = float(np.clip(c_cd / max(c_ai, 1.5), 0.75, 2.6)) if c_cd > 0.8 else 1.0
+            # G6 补丁（reports/chroma-diagnosis.md §5）：彩度归位空转的根因是
+            # 只按彩度比值缩放 a/b、完全不旋转色相。旧行为（c_cd<=0.8 强制 k=1、
+            # 不旋转）由 color_chroma_fix=False 保留，供 A/B。
+            chroma_fix = bool(it.get("color_chroma_fix", False))
+            if chroma_fix:
+                k = float(np.clip(c_cd / max(c_ai, 1.5), 0.35, 2.6))
+            else:
+                k = float(np.clip(c_cd / max(c_ai, 1.5), 0.75, 2.6)) if c_cd > 0.8 else 1.0
             C = np.hypot(a, b)
             scale = np.where(C > 1e-3, np.minimum(C * k, c_cap) / np.maximum(C, 1e-3), 1.0)
             mix = alpha[..., 0] * wc
-            na = a * (1.0 + (scale - 1.0) * mix)
-            nb = b * (1.0 + (scale - 1.0) * mix)
-            region[..., 1] = na
-            region[..., 2] = nb
+
+            rotated = False
+            if chroma_fix and c_ai >= 2.0 and c_cd >= 2.0:
+                # 保彩度色相旋转：整组旋同一角度，渐变两端相对色相结构不塌。
+                ma, mb = float(a[stat].mean()), float(b[stat].mean())
+                mca, mcb = float(ca[stat].mean()), float(cb[stat].mean())
+                dth = float((np.arctan2(mcb, mca) - np.arctan2(mb, ma) + np.pi)
+                            % (2 * np.pi) - np.pi)
+                dth = float(np.clip(dth, -np.pi / 2, np.pi / 2))
+                if abs(dth) > np.radians(10.0):
+                    th = dth * mix
+                    cs, sn = np.cos(th), np.sin(th)
+                    ra, rb = a * cs - b * sn, a * sn + b * cs
+                    C2 = np.hypot(ra, rb)
+                    sc2 = np.where(C2 > 1e-3,
+                                   np.minimum(C2 * k, c_cap) / np.maximum(C2, 1e-3), 1.0)
+                    region[..., 1] = ra * (1.0 + (sc2 - 1.0) * mix)
+                    region[..., 2] = rb * (1.0 + (sc2 - 1.0) * mix)
+                    rotated = True
+            if not rotated:
+                region[..., 1] = a * (1.0 + (scale - 1.0) * mix)
+                region[..., 2] = b * (1.0 + (scale - 1.0) * mix)
 
         # 明度整体归位：色卡比成片亮/暗一大截时（网布被染成深蓝、深色被提亮成
         # 粉彩）只靠彩度救不回来。这里做 L* 的**平移**而不是乘法 —— 平移不改

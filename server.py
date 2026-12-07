@@ -39,6 +39,28 @@ import render_local
 import fabric_material
 import structure_expand   # 结构补全：贴边小补，解决分割欠选斜面问题
 
+# ===== 图案替换：确定性图案渲染引擎 =====
+# pattern_render 把图案当「反照率」乘回原图的 shading / edge_ao —— 缝线暗沟、
+# 叠压边的接触阴影、皮革粒纹因此天然保留（实测构造带细节相关 0.58、幅度 1.21），
+# 而不是贴一张平面贴纸。pattern_bridge 负责前端 group 语义 → 引擎语义的换算：
+# 前端 ox/oy 是绝对像素、旋转绕图案左上角；引擎是 bbox 比例、旋转绕中心。
+# 不换算直接互喂会静默错位（实测 rot=0 偏 185px，rot=18° 偏 108px）。
+# 引擎缺失时整条链路退回「前端预览图当锚点」的老路，服务不受影响。
+try:
+    import pattern_render
+    import pattern_bridge
+    _PATTERN_ENGINE = True
+    # 单条物理层缓存约 36MB（2048² 实测），默认 24 条最坏 0.9GB；线上只服务
+    # 「当前一张底图 + 一两个材质类」，6 条足够（约 215MB）。
+    pattern_render.set_layer_cache_max(6)
+except Exception as _pat_err:                                  # noqa: BLE001
+    pattern_render = None
+    pattern_bridge = None
+    _PATTERN_ENGINE = False
+    sys.stderr.write(
+        f"  [图案引擎] 不可用，图案锚点将退回前端预览："
+        f"{type(_pat_err).__name__}: {_pat_err}\n")
+
 # ===== 色系替换：材质色感预设 + 物理换色引擎 =====
 # color_material 定义「同一色号在五类材质上的表现」（提示词/约束/渲染预设同源），
 # color_render 用 albedo×光照+镜面 的物理模型做换色（详见两模块头部注释）。
@@ -81,6 +103,29 @@ except Exception:                                              # noqa: BLE001
 # 1 = 退回 (|dL|-10)/22（死区 10、上限 0.85）；0 = 用新式 (|dL|-3)/6（上限 1.0）。
 # 依据：reports/sweep_correct.csv — 旧式在典型偏差 |dL|=10 处给 0，等于放弃了修正。
 _WL_LEGACY = os.environ.get("COLOR_WL_LEGACY", "0").strip() in ("1", "true", "True")
+
+# ===== W1：G1~G5 纯函数模块 + 回退开关 =====
+# 全部默认按任务卡 v2.1 的表开启；任一开关置 False 即回到接线前行为，便于 A/B 定位。
+try:
+    import mask_ops
+    import batch_planner
+    import target_preview
+    import crop_regen
+    import quality_metrics
+    _W1_MODULES_OK = True
+except Exception as e:                                         # noqa: BLE001
+    mask_ops = batch_planner = target_preview = crop_regen = quality_metrics = None
+    _W1_MODULES_OK = False
+    sys.stderr.write(f"  [W1] 纯函数模块不可用，色系链路走原路径: {e}\n")
+
+
+def _w1(req: dict, key: str, default: bool = True) -> bool:
+    """W1 开关读取：显式 False 关闭，缺省按默认（任务卡默认开）。"""
+    if not _W1_MODULES_OK:
+        return False
+    v = req.get(key, default)
+    return v is not False
+
 
 try:
     import partmodel      # 部件模型：一个选区跨多个结构件时按件拆分、各自贴合
@@ -654,6 +699,65 @@ F. Same shoe, same camera, same pose. Avoid a second shoe, collage, new parts or
 
 FINAL CHECK (silently, item by item): did ALL {n_regions} regions receive their OWN swatch, with no swap, blend or spill? original fabric hidden in every white area? right motif count, angle and brightness? does each fabric's weave / pebble / braid read as real surface texture in the light and shadow while EVERY sole tread, stitch, seam, eyelet and outline stays close to Figure 1 — and everything outside the mask is unchanged? all three boundary types rendered with no sticker edge?"""
 
+# 2026-12-02 精简版（约 1/3 长度）：信息覆盖面接近，但缺少 B2「铺满到 mask 边缘、
+# 不留原色条」等强约束，实测面料覆盖不全、白斑残留明显。保留供 A/B，默认不用。
+WEIGHT_DIRECT_PROMPT_COMPACT = """[REPLACE FABRIC IN MARKED WHITE AREAS — ONE PASS]
+Figure 1 = original shoe: geometry, sole tread, stitching, laces, camera, lighting, before the fabric change. Each region has TARGET + SWATCH + MASK (+ AO / RELIEF where labelled). Trust the labels.
+{group_figures}
+
+[RULE] Figure 1 is the light and geometry reference. Place each region's SWATCH at its own scale/rotation into its own WHITE mask at full opacity, right up to the mask edge; GREY mask pixels are the soft transition ring — fade the fabric out there; BLACK stays pixel-identical. There are {n_regions} regions — each region's swatch belongs only inside its own mask. Build the fabric's REAL relief from its swatch: weave cells, lychee fissures, mesh pores, braid cords, pile — small broken highlights on crowns, dark valleys, contact shadows, compressed where the panel turns away. AO / RELIEF figures guide shading and bump direction; their grey stays out of the colour. Carry every boundary (shoe / adjacent region / other material) to a natural seam shadow with a soft fabric edge. Keep every sole tread, stitch, seam, eyelet and outline as Figure 1; same shoe, camera, pose; outside the mask identical to Figure 1.
+
+{hard_lock}"""
+
+
+# 2026-12-07 意图写法（Lovart / GPT Image 2.6 基准）：默认关，用 req["intent_prompt"]=true 启用。
+# 与工程模板的根本差别：工程模板喂「图号 + MOTIFS 数字 + mask 白/灰/黑 + 被动别碰清单」，
+# 本模板喂「部件名锚缝线 + 两图职责分离 + 颗粒曲率函数 + 主动空间关系 + 锁定区篇幅配平」。
+# Via Marte 米白鞋 A/B 实测（reports/lovart_intent_ab/）：工程写法把鞋底/鞋带/内衬全改黑、
+# 网布消失；意图写法只改皮革裁片，其余保护部件完好。占位符与工程模板一致，可直接替换。
+WEIGHT_DIRECT_PROMPT_INTENT = """[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its leather upper panels, using the leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and grain structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2's pixels.
+
+{group_figures}
+
+REPLACE ZONE: only the leather panels listed in the build order below. Their boundaries are
+anchored to the STITCH LINE and the sewn construction edge, not to colour similarity — a pale
+leather panel and a cream mesh panel can have close values, so never group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe's silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-leather panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS: the grain must wrap the true 3D curvature of each panel — nodule
+scale reads larger and clearer on flat areas, and compresses, stretches and foreshortens
+naturally across curves, heel radii and side bulges. Keep the grain at a realistic scale for
+this viewing distance: clearly legible but never oversized, never tiled, never repeating as a
+flat pattern. There is NO motif grid — grain size follows the swatch, spacing stays irregular,
+varied granule size, wandering rows, never aligned into a regular lattice or honeycomb. At every
+panel junction add a natural pressed-edge shadow and a slight rolled thickness so the new
+leather meets the mesh, the laces, the sole and the stitching convincingly — a seam is two
+edges with thickness, not a soft gradient. Any logo or eyelet must sit ON TOP of the new leather
+with correct contact shadow and unchanged metal sparkle — give it an explicit layer position
+so it is not dissolved as a colour patch. Every stitch line is a reference: the grain runs
+around it, never over it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): only the named leather panels changed? every locked part — sole, laces,
+eyelets, logo, mesh, stitching, background — still as Figure 1? grain natural and irregular,
+not tiled or lattice-shaped? boundaries read as real seams with thickness?"""
 
 # 图案替换专用：与「换布料」不同 —— 保留原鞋面的材质/织纹/光影，只把选区内的
 # 印花/图案换掉。图案是平铺的平面印刷（不是一块新面料），不能把鞋面重做成另一种材质。
@@ -784,6 +888,36 @@ FINAL CHECK: all {n_regions} regions use their OWN colour? material matches its 
 name? original texture, stitches, logo and sole tread intact? highlights white, dye deeper in
 creases, no flat fill, clean boundaries?"""
 
+# 2026-12-01 精简版（约 1/3 长度）：R1~R7 覆盖了物理规则，但缺少 [THINGS TO AVOID]
+# 的重复强调与 [HOW TO EXECUTE] 分步，实测色系替换发暗、凹处压得过狠显斑驳。
+# 保留供 A/B，默认不用。
+COLOR_DIRECT_PROMPT_COMPACT = """[TASK: RECOLOUR MARKED AREAS — ONE PASS]
+Figure 1 = original shoe: geometry, sole tread, stitching, logos, laces, camera and studio light.
+Change diffuse colour; keep Figure 1's lighting, shading and texture.
+{group_figures}
+
+[RULES]
+R1 Swap the panel's albedo for its colour card; the same light stays visible: lit faces stay lit,
+   folds, seams and contact shadows keep their shading. Specular stays near-white and keeps shape.
+R2 Dye pools deeper in creases, stitch grooves, mesh openings and recesses; lit crowns are lighter.
+   Pores, grain, weave, emboss and stitch rows stay readable on light and dark colours.
+R3 Same shoe, camera, light direction, shadow depth and highlight positions as Figure 1.
+R4 Each of the {n_regions} regions has its own target, card and mask. Work one triple at a time.
+   White mask pixels = recolour (includes a blend ring outside the selection); black = keep.
+R5 Colour card modes: SOLID = one dye colour; LINEAR = colour shifts along the card's direction
+   and stops; RADIAL = colour radiates centre to edge. The gradient follows the panel's form.
+R6 Judge each region's material from its MATERIAL REFERENCE figure: leather (tight white highlight,
+   dye in creases), PU film (hard even highlight), textile (yarn valleys dyed, crowns lighter),
+   fur (broken glints), rubber/EVA (broad soft highlight).
+R7 At every boundary — region to shoe and region to region — carry the colour to the line with a
+   natural shading transition. Grey feather pixels at the mask edge belong to the region.
+
+{hard_lock}
+
+OUTPUT: clean product photo. All {n_regions} regions use their own colour; material matches its
+REFERENCE; original texture, stitches, logo and sole tread intact; highlights white, dye deeper
+in creases, clean boundaries."""
+
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -807,6 +941,176 @@ MAX_BODY = 64 * 1024 * 1024
 GEN_ERROR_LOG = os.environ.get("FABRIC_GEN_LOG") or os.path.join(ROOT, "gen_errors.log")
 # 单次生图的总时间预算（秒）：避免三端口×重试×300s 把浏览器挂死半小时。
 GEN_BUDGET = float(os.environ.get("FABRIC_GEN_BUDGET") or 480)
+
+
+# ---------------------------------------------------------------- 漏画度量
+# 2026-12-04 实测：内网端点会「整块不画」——同一 prompt、同一张图，8 次请求里
+# 6 次漏画 20%–57%，且逐次随机（f06 两次 4.2%、一次 54%），与端口、上游路径、
+# prompt 长度都无关。漏掉的部分只能由 `_fill_uncovered` 平铺补齐，铺出来是死板
+# 色块：**生成"成功"了，但画质不是 AI 给的**。所以生成侧要能量、能重发。
+UNCOVERED_DIFF_THR = 10.0     # 与底图逐像素最大通道差 <10 视为「这块没动」（仅作诊断）
+UNCOVERED_EXPECT_MIN = 12.0   # 目标色与底图差 <12 视为「本来就该保持原样」，不重试
+UNCOVERED_SEP_MIN = 4.0       # 底图与目标的色度间距 <4（白→白这类）时，铺料口径不适用
+UNPAINTED_THR = 0.95          # 「未铺率」>95%（即铺料 <5%）才认定 AI 真没画
+
+
+def uncovered_rate(raw, base, mask, diff_thr: float = UNCOVERED_DIFF_THR) -> float:
+    """选区内「AI 没动过」的像素占比。raw/base 必须同尺寸（调用方已归一）。
+
+    判据是「与底图几乎无差异」，不是「彩度低」——2026-12-04 用 f06 验证过：
+    好图上低彩像素占 8.4%、坏图 8.3%，彩度口径分不开两者；而差异口径下
+    干净出片 <1%、漏画出片 40%+。
+    """
+    try:
+        r = np.asarray(raw.convert("RGB") if hasattr(raw, "convert") else raw,
+                       dtype=np.float32)
+        b = np.asarray(base.convert("RGB") if hasattr(base, "convert") else base,
+                       dtype=np.float32)
+        if r.shape != b.shape or mask is None or not np.asarray(mask).any():
+            return 0.0
+        d = np.abs(r - b).max(axis=2)
+        return float((d[np.asarray(mask, dtype=bool)] < diff_thr).mean())
+    except Exception:                                          # noqa: BLE001
+        return 0.0
+
+
+def _median_rgb(im, mask=None) -> np.ndarray | None:
+    try:
+        a = np.asarray(im.convert("RGB"), dtype=np.float32)
+        px = a[np.asarray(mask, dtype=bool)] if mask is not None and np.asarray(mask).any() \
+            else a.reshape(-1, 3)
+        return np.median(px, axis=0)
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def expects_color_change(base, mask, target_rgb) -> float:
+    """目标色与底图的中心差（0–441）。用来区分「漏画」和「本来就该不变」。
+
+    c18（白→白）、f07（白网布贴白网布）这类样本，整片不变化是**正确结果**，
+    拿漏画率去卡它们只会白发请求。
+    """
+    if target_rgb is None:
+        return 999.0
+    b = _median_rgb(base, mask)
+    if b is None:
+        return 0.0
+    return float(np.abs(np.asarray(target_rgb, np.float32) - b).mean())
+
+
+def painted_fraction(raw, base, mask, target_rgb,
+                     sep_min: float = UNCOVERED_SEP_MIN) -> tuple[float, float]:
+    """选区内「颜色已被推向目标色」的像素占比（0–1）与底图↔目标的色度间距。
+
+    返回 `(铺料比例, 色度间距)`。间距 < sep_min 说明目标色和底图本来就接近
+    （白→白、黑→黑），这个口径不适用，调用方应回退。
+
+    **为什么不能只靠 `uncovered_rate`**（2026-12-04 高倍目检 + 数值对测）：
+    `|raw−base|<10` 把两件完全不同的事混成一件 ——
+      ① AI 真的没画（f06 探活原片：miss 78.7% / 本函数 0.0%）；
+      ② AI 画了主面板，但按 R1/R3/R6「保留结构线」的指令没动包边/缝线/装饰条
+         （f01：大三角面板已是棕色荔枝纹，包边仍是原样，miss 39.7% / 本函数 15.2%）。
+    两者 miss 都在 40% 上下，但性质完全相反。误判成①的后果不只是白等一次重发：
+    整片平铺补齐会把 AI 保留下来的包边和走线一起抹掉，成片比原片更差。
+    同一张 f06 正常出片是 85.8%，与「真没画」的 0.0% 之间没有重叠区。
+
+    只比色度（a/b）、不比明度，是为了绕开已知的「AI 出片偏亮」
+    （成片 167,120,89 vs swatch 138,100,78，明度差会把比较结果带偏）。
+    """
+    try:
+        r = np.asarray(raw.convert("RGB") if hasattr(raw, "convert") else raw,
+                       dtype=np.float32)
+        b = np.asarray(base.convert("RGB") if hasattr(base, "convert") else base,
+                       dtype=np.float32)
+        m = np.asarray(mask, dtype=bool)
+        if target_rgb is None or r.shape != b.shape or not m.any():
+            return 0.0, 0.0
+        t = np.asarray(target_rgb, dtype=np.float32).reshape(1, 1, 3)
+        lab_r, lab_b = recompose.rgb_to_lab(r), recompose.rgb_to_lab(b)
+        lab_t = recompose.rgb_to_lab(t)[0, 0]
+        ab_b, ab_t = lab_b[..., 1:], lab_t[1:]
+        d_b = np.linalg.norm(lab_r[..., 1:] - ab_b, axis=2)
+        d_t = np.linalg.norm(lab_r[..., 1:] - ab_t, axis=2)
+        sep = float(np.median(np.linalg.norm(ab_b[m] - ab_t, axis=1)))
+        movable = np.linalg.norm(ab_b - ab_t, axis=2) > sep_min
+        den = int((m & movable).sum())
+        if den < 64:
+            return 0.0, sep
+        return float(((d_t < d_b) & m & movable).sum()) / den, sep
+    except Exception:                                          # noqa: BLE001
+        return 0.0, 0.0
+
+
+# ---------------------------------------------------------------- 画错色判据
+# 第二盲区：painted_fraction 只比「像不像目标色」，分不清「AI 没画」与
+# 「AI 画了但画错色」。f03（白网布贴皮革区，AI 画成深灰网眼）被判铺料 1.0%，
+# 补齐在这块叠白 → 灰网眼与白补丁交错成鳞片状，比不补更差（已目检）。
+# 不比对目标色，只看 raw 相对 base 在选区内动了多少：
+#   changed_frac > 50% 且 dE00_p90 >= 12 → 画错色，禁止平铺补齐。
+# 全 9 组离线验证：只 f03 命中；f08（真没画 37.0%/6.12）不误伤。
+# 阈值来源 reports/paint-change-probe/change.md（正负例各一，需增采样复核）。
+WRONG_COLOR_CHANGED_MIN = 0.50
+WRONG_COLOR_DE_P90_MIN = 12.0
+# 判据检查的铺料上限：早期只在 _ai_blank（铺料<5%）时检查，但 2026-12-04
+# 真实生图 f03 新样本 paint=5.74% / changed=96% / dE90=41.4 —— 明确画错色，
+# 却被 5% 门控漏掉。放宽到 15% 做检查（不改主判据的补齐触发阈值）：
+# 全 9 组核对无误伤 —— f01/f04 铺料 25–31% 不进检查；f05 铺料 10.9% 但
+# changed 仅 41% 不命中；f08 真没画 changed 37% 不命中。
+WRONG_COLOR_PAINT_MAX = 0.15
+
+
+def painted_wrong_color(raw, base, mask,
+                        changed_min: float = WRONG_COLOR_CHANGED_MIN,
+                        de_p90_min: float = WRONG_COLOR_DE_P90_MIN
+                        ) -> tuple[bool, dict]:
+    """判「AI 画了但画错色」：raw 相对 base 大面积变化但颜色不在目标上。
+
+    与 `painted_fraction` 分工：后者判「像不像目标」（决定是否补），本函数判
+    「动没动过」（决定能不能补）。**必须在补齐前对 AI 原片调用** —— 补齐后
+    的成片两组都变成高变化，判据会失效（f03 36.65 / f08 38.57）。
+
+    返回 `(是否画错色, 诊断指标)`；任何异常一律返回 False，宁可走旧路径。
+    """
+    info = {"changed": 0.0, "de_p90": 0.0}
+    try:
+        if quality_metrics is None:
+            return False, info
+        r = np.asarray(raw.convert("RGB") if hasattr(raw, "convert") else raw,
+                       dtype=np.float32)
+        b = np.asarray(base.convert("RGB") if hasattr(base, "convert") else base,
+                       dtype=np.float32)
+        m = np.asarray(mask, dtype=bool)
+        if r.shape != b.shape or not m.any() or r.shape[:2] != m.shape:
+            return False, info
+        changed = float((np.max(np.abs(r - b), axis=-1)[m] > 10).mean())
+        de = quality_metrics.delta_e_2000(
+            quality_metrics.rgb_to_lab(r)[m], quality_metrics.rgb_to_lab(b)[m])
+        p90 = float(np.percentile(de, 90))
+        info = {"changed": round(changed, 4), "de_p90": round(p90, 2)}
+        return (changed >= changed_min and p90 >= de_p90_min), info
+    except Exception:                                          # noqa: BLE001
+        return False, info
+
+
+def retry_decision(log, thr: float, max_tries: int,
+                   stable_pp: float = 0.03) -> tuple[bool, str]:
+    """要不要再发一次。返回 (继续?, 原因)。
+
+    2026-12-04 实测两种漏画，必须分开对待：
+      - **间歇型**：同一张 f06 这次 54%、下次 4.2% → 重发有效，值得等；
+      - **确定型**：f01 连发 3 次都是 40.0%/40.5%/42.1% → 重发无效，
+        只会让单组从 51 秒变成 178 秒。
+    判据是「相邻两次漏画率几乎不变」：差 <3 个百分点就认作确定型，提前收手。
+    """
+    if not log:
+        return True, "首次"
+    if log[-1] <= thr:
+        return False, "达标"
+    if len(log) - 1 >= max_tries:
+        return False, "次数用尽"
+    if len(log) >= 2 and abs(log[-1] - log[-2]) < stable_pp:
+        return False, "漏画稳定（确定型，重发无效）"
+    return True, "重发"
 
 
 def aspect_for_size(size) -> str:
@@ -1418,6 +1722,176 @@ def _per_group_anchor(base: Image.Image, preview: Image.Image | None,
     return Image.fromarray(np.uint8(np.clip(out, 0, 255)), mode="RGB")
 
 
+def _pattern_anchor_image(base: Image.Image, groups: list, req: dict):
+    """图案替换：用确定性渲染生成「目标锚点」，替代前端 canvas 平铺图。
+
+    为什么不让前端给：
+      ① 语义不同。前端 drawTiled 的 ox/oy 是绝对像素、缩放是「图案宽×倍数」、
+         旋转绕图案左上角；引擎是 bbox 比例、旋转绕中心。直传会静默错位
+         （实测 rot=0 偏 185px，rot=18° 偏 108px）。
+      ② 体积。一张 2048² PNG base64 让请求体多 8.2MB。
+      ③ 质感。前端预览是平面贴图；引擎把图案当反照率乘回原图的 shading /
+         edge_ao，缝线、叠压边的接触阴影、皮革粒纹全部保留（构造带细节
+         与原图相关 0.58、幅度 1.21 倍），锚点自带的立体感更接近成片。
+
+    groups 必须是「已经过选区对位/扩边」的最终版本，否则 bbox 变了，
+    图案落点会跟着漂几像素。
+
+    返回 None 表示引擎不可用或渲染无变化，调用方退回前端预览。
+    """
+    if not _PATTERN_ENGINE or pattern_render is None or pattern_bridge is None:
+        return None
+    t0 = time.perf_counter()
+    try:
+        raw_groups = req.get("groups") or []
+        gs = pattern_bridge.merge_raw_group_fields(groups, raw_groups)
+        eg = pattern_bridge.engine_groups_from_request(gs, base.size)
+        if not eg:
+            sys.stderr.write("  [图案锚点] 没有可渲染的选区（mask/polys 均空），退回前端预览\n")
+            return None
+        # 锚点必须全分辨率：送模型的是「照抄基准」，降采样后再放大等于先糊一遍。
+        im = pattern_render.render_pattern_regions(
+            base_img=base, groups=eg, max_side=None, use_cache=True)
+        # 无变化保护：选区为空或图案与底色同色时，别把「等于原图」的图当锚点，
+        # 否则施工单写 TARGET 实际给的是 F1，模型无从判断要动哪里。
+        a = np.asarray(im.convert("RGB").resize((256, 256), Image.BILINEAR), dtype=np.float32)
+        b = np.asarray(base.convert("RGB").resize((256, 256), Image.BILINEAR), dtype=np.float32)
+        if float(np.abs(a - b).mean()) < 0.8:
+            sys.stderr.write("  [图案锚点] 渲染结果与原图几乎一致，退回前端预览\n")
+            return None
+        sys.stderr.write(
+            f"  [图案锚点] 服务端确定性渲染 {len(eg)} 组，{im.width}×{im.height}，"
+            f"{int(round((time.perf_counter() - t0) * 1000))}ms\n")
+        return im
+    except Exception as e:                                     # noqa: BLE001
+        sys.stderr.write(f"  [图案锚点] 渲染失败，退回前端预览：{type(e).__name__}: {e}\n")
+        return None
+
+
+def _w2_bake_anchor(anchor: Image.Image, gm: np.ndarray, pack: str,
+                    name: str, category: str, mat_type: str) -> Image.Image:
+    """W2 fabric_bake_relief：把面料 AO / height 预烘焙进 TARGET 锚点的 L 通道。
+
+    只在锚点 gm 内写；锚点是「模型照抄的已铺好纹理预览」，把真实凹凸烤进去，
+    模型看到的織纹就有 crowns/valleys，比只送灰度参考图更直接。
+    荔枝纹 amp=16/ao=0.25、网眼飞织 amp=14/ao=0.60（沿用 _texture_fidelity_pass 分档）。
+    没有 height/ao 贴图（临时面料）时原样返回，零副作用。
+    """
+    if target_preview is None or anchor is None or not pack:
+        return anchor
+    try:
+        ao_im = _pack_ao_image(pack, size=512)
+        rl_im = _pack_relief_image(pack, size=512)
+        if ao_im is None and rl_im is None:
+            return anchor
+        # RELIEF 图左半 = height（右半是 normal，烘焙只用 height）
+        h_map = None
+        if rl_im is not None:
+            arr = np.asarray(rl_im.convert("L"))
+            h_map = arr[:, :arr.shape[1] // 2]
+        ao_map = np.asarray(ao_im.convert("L")) if ao_im is not None else None
+        txt = f"{name or ''} {category or ''}".lower()
+        if any(k in txt for k in ("荔枝", "lychee", "pebble", "pebbled", "压纹", "embossed")):
+            amp, ao_gain = 16.0, 0.25
+        elif any(k in txt for k in ("网眼", "网布", "mesh", "飞织", "flyknit", "knit", "编织")) \
+                or mat_type in ("mesh", "knit"):
+            amp, ao_gain = 14.0, 0.60
+        else:
+            amp, ao_gain = 12.0, 0.35
+        return target_preview.bake_fabric_relief(
+            anchor, gm, height_map=h_map, ao_map=ao_map,
+            relief_amp=amp, ao_gain=ao_gain)
+    except Exception as e:                                    # noqa: BLE001
+        sys.stderr.write(f"  [W2烘焙] 锚点凹凸预烘焙失败，用原锚点: {type(e).__name__}: {e}\n")
+        return anchor
+
+
+def _w2_crop_regen(out: Image.Image, base: Image.Image, groups: list,
+                   req: dict, cfg: dict, model: str, timeout: int) -> tuple[Image.Image, dict]:
+    """W2 fabric_crop_regen：未识别区域 / 漏画率 >0.15 / judge_fabric 不达标 → 局部重绘回贴。
+
+    触发严格按任务卡：① 组带 _unrecognized_region（force）；② core 内与 base 近似的
+    漏画率 > 0.15；③ judge_fabric(ok=False)（baseline 用 G0 面料中位）。
+    面料传 min_period=motif_period，让裁剪边长至少容纳一个完整母题周期。
+    """
+    meta = {"enabled": False, "groups": []}
+    if crop_regen is None or quality_metrics is None:
+        return out, meta
+    if not _w1(req, "fabric_crop_regen"):
+        return out, meta
+    base_rgb = np.asarray(base.convert("RGB"))
+    out_rgb = np.asarray(out.convert("RGB"))
+    baseline = {"detail": 1.218, "seam_continuity": 0.544}
+    for gi, g in enumerate(groups):
+        gm, area, _ = _group_mask(base, g)
+        if gm is None or not gm.any():
+            continue
+        core = gm >= 200
+        if not core.any():
+            core = gm
+        forced = bool(g.get("_unrecognized_region"))
+        need = forced
+        if not need:
+            try:
+                swatch = Handler._decode_image(g.get("fabric") or "")
+                if swatch is None:
+                    continue
+                judged = quality_metrics.judge_fabric(out, base, swatch, gm,
+                                                     baseline=baseline)
+                ghost = float(np.mean(
+                    np.max(np.abs(out_rgb.astype(np.float32) - base_rgb.astype(np.float32)),
+                           axis=2)[core] < 4.0))
+                need = (not judged.get("ok")) and ghost > 0.15
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(f"  [面料裁剪重绘] 判定失败，跳过: {type(e).__name__}: {e}\n")
+                continue
+        if not need:
+            continue
+        # 面料母题周期：让裁剪至少容纳一个完整花纹
+        min_period = None
+        try:
+            swatch = Handler._decode_image(g.get("fabric") or "")
+            if swatch is not None:
+                per = _motif_period(np.asarray(swatch.convert("L"), dtype=np.float32))
+                if per:
+                    min_period = int(per * max(0.1, _numv(g, "scale", 1.0)))
+        except Exception:
+            min_period = None
+        plan = crop_regen.plan_crop(gm, base.size, force=forced, min_period=min_period)
+        if plan is None:
+            continue
+        try:
+            crop_base, crop_mask = crop_regen.prepare_crop(
+                base, Image.fromarray((gm * 255).astype(np.uint8)),
+                plan["box"], target_side=2048)
+            swatch = Handler._decode_image(g.get("fabric") or "")
+            if swatch is None:
+                continue
+            local_prompt = (
+                "Replace the marked WHITE area with the fabric shown in the swatch. "
+                "Match the swatch's motif, weave, scale and colour exactly. "
+                "Keep the original shading, seams and stitching. "
+                "Black area stays pixel-identical to the reference photo.")
+            patched, _pinfo = gen_api.generate(
+                [crop_base, swatch], local_prompt, cfg, model=model,
+                timeout=timeout, image_size="2K", total_timeout=GEN_BUDGET,
+                aspect_ratio=None)
+            if patched.size != crop_base.size:
+                patched = patched.resize(crop_base.size, Image.LANCZOS)
+            out = crop_regen.paste_back(
+                patched, base, gm, plan["box"], float(plan["scale"]), edge_aware=True)
+            meta["groups"].append({
+                "group": gi, "forced": forced, "box": plan["box"],
+                "scale": round(float(plan["scale"]), 2),
+                "min_period": min_period, "patched": True})
+        except Exception as e:                                # noqa: BLE001
+            sys.stderr.write(f"  [面料裁剪重绘] 第 {gi + 1} 组失败，保留原片: {type(e).__name__}: {e}\n")
+            meta["groups"].append({"group": gi, "error": f"{type(e).__name__}: {e}"})
+    if meta["groups"]:
+        meta["enabled"] = True
+    return out, meta
+
+
 def _c1_card_L(swatch: Image.Image) -> float:
     """色卡的平均明度。渐变卡取整张均值 —— C1 只需要「这块布整体有多亮」。"""
     arr = np.asarray(swatch.convert("RGB"), np.float32) / 255.0
@@ -1445,11 +1919,173 @@ def _c1_grade_anchor(lit: Image.Image, base: Image.Image, gm: np.ndarray,
         return lit
 
 
+def _w1_crop_regen(out: Image.Image, base: Image.Image, groups: list,
+                   req: dict, baseline: dict | None, cfg: dict, model: str,
+                   timeout: int) -> tuple[Image.Image, dict]:
+    """W1 color_crop_regen：失败回退式重试 / 强制裁剪重绘（只补局部，不动整图）。
+
+    触发条件严格按任务卡：① 组带 _unrecognized_region（force=True）；
+    ② judge_color(ok=False) 且漏画率 > 0.15 且 plan_crop 非 None。
+    judge_color 必须传 baseline（否则绝对门槛让每个请求都重试）。
+    补绘用逐组单张色卡 + 底图就地重生成，再走 G5 paste_back 精准回贴。
+    """
+    meta = {"enabled": False, "groups": []}
+    if crop_regen is None or quality_metrics is None:
+        return out, meta
+    if not _w1(req, "color_crop_regen"):
+        return out, meta
+    base_rgb = np.asarray(base.convert("RGB"))
+    out_rgb = np.asarray(out.convert("RGB"))
+    for gi, g in enumerate(groups):
+        gm, area, _ = _group_mask(base, g)
+        if gm is None or not gm.any():
+            continue
+        core = gm >= 200
+        if not core.any():
+            core = gm
+        forced = bool(g.get("_unrecognized_region"))
+        need = forced
+        if not need and baseline is not None:
+            try:
+                card = _c_decode_image(g.get("fabric") or "")
+                if card is None:
+                    continue
+                trgb = np.asarray(card.convert("RGB")).reshape(-1, 3).mean(axis=0)
+                judged = quality_metrics.judge_color(out, base, gm, trgb,
+                                                     baseline=baseline)
+                # 漏画率：core 内与 base 几乎一致的像素占比
+                ghost = float(np.mean(
+                    np.max(np.abs(out_rgb.astype(np.float32) - base_rgb.astype(np.float32)),
+                           axis=2)[core] < 4.0))
+                need = (not judged.get("ok")) and ghost > 0.15
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(f"  [裁剪重绘] 判定失败，跳过: {type(e).__name__}: {e}\n")
+                continue
+        if not need:
+            continue
+        plan = crop_regen.plan_crop(gm, base.size, force=forced)
+        if plan is None:
+            continue
+        # 补绘只在小图上跑：裁出上下文 + 色卡，局部重生成，再 paste_back 精准回贴。
+        try:
+            card = _c_decode_image(g.get("fabric") or "")
+            if card is None:
+                continue
+            crop_base, crop_mask = crop_regen.prepare_crop(
+                base, Image.fromarray((gm * 255).astype(np.uint8)),
+                plan["box"], target_side=2048)
+            local_prompt = (
+                "RECOLOUR the marked WHITE area to match the colour card exactly. "
+                "Keep the original lighting, texture, seams and stitching. "
+                "Black area stays pixel-identical to the reference photo."
+            )
+            patched, _pinfo = gen_api.generate(
+                [crop_base, card], local_prompt, cfg, model=model,
+                timeout=timeout, image_size="2K", total_timeout=GEN_BUDGET,
+                aspect_ratio=None)
+            if patched.size != crop_base.size:
+                patched = patched.resize(crop_base.size, Image.LANCZOS)
+            out = crop_regen.paste_back(
+                patched, base, gm, plan["box"], float(plan["scale"]), edge_aware=True)
+            out_rgb = np.asarray(out.convert("RGB"))
+            meta["groups"].append({
+                "group": gi, "forced": forced, "box": plan["box"],
+                "scale": round(float(plan["scale"]), 2),
+                "crop_size": crop_base.size, "patched": True})
+        except Exception as e:                                # noqa: BLE001
+            sys.stderr.write(f"  [裁剪重绘] 第 {gi + 1} 组补绘失败，保留原片: {type(e).__name__}: {e}\n")
+            meta["groups"].append({"group": gi, "error": f"{type(e).__name__}: {e}"})
+    if meta["groups"]:
+        meta["enabled"] = True
+        sys.stderr.write(f"  [裁剪重绘] {len(meta['groups'])} 组待补（计划已生成，回贴需端到端）\n")
+    return out, meta
+
+
+def _w1_batch_plan(group_masks: list, images: list, prompt: str,
+                   matref_map: list, ao_map: list, relief_map: list,
+                   enabled: bool) -> dict:
+    """W1 color_batch：G3 分批计划 + 12 张 / 2500 字双红线守门。
+
+    真并行重排 Figure 编号属高风险重构，留给端到端阶段；这里保证：
+      · 用 plan_batches 算出空间不相交的分批（写入 meta，供 W1 端到端校验）；
+      · 超 12 张时按深度顺序淘汰可省略的参考图（材质参考/AO/凹凸），
+        绝不丢 target/card/mask 三件套；
+      · prompt 超 2500 时不再追加材质块。
+    返回裁剪后的 images 与诊断信息。
+    """
+    info = {"enabled": False, "batches": [], "n_images_in": len(images),
+            "prompt_chars": len(prompt), "trimmed": 0}
+    if not enabled:
+        return info
+    info["enabled"] = True
+    try:
+        if group_masks:
+            info["batches"] = batch_planner.plan_batches(
+                group_masks, gap_px=8, max_per_batch=2)
+            info["depth_order"] = batch_planner.sorted_by_depth(
+                [{"mask": m} for m in group_masks])
+    except Exception as e:                                   # noqa: BLE001
+        info["batch_error"] = f"{type(e).__name__}: {e}"
+    # 12 张红线：可省略图按「图号从大到小」淘汰（它们是末尾追加的参考图）
+    drop = set()
+    if len(images) > 12:
+        optional = []
+        for mp in (matref_map, ao_map, relief_map):
+            optional.extend(int(x) for x in mp if x and int(x) > 0)
+        for fig in sorted(set(optional), reverse=True):
+            if len(images) - len(drop) <= 12:
+                break
+            drop.add(fig)
+        info["trimmed"] = len(drop)
+    info["keep_figures"] = [i for i in range(len(images)) if i not in drop]
+    return info
+
+
+def _w1_gradient_card(gm: np.ndarray, swatch: Image.Image,
+                      spec: dict | None, enabled: bool) -> Image.Image:
+    """W1 color_pca_gradient：按选区 PCA 主轴重铺渐变卡（保留 recolor 主路径）。
+
+    原色卡是前端按屏幕 XY 铺的渐变，跟选区真实朝向无关；这里用 G4 的
+    gradient_field 沿选区主轴生成 0~1 场，再把色卡 stops 按位置插值上去。
+    非渐变 / 端点不足 / 异常一律原样返回，默认关闭时零副作用。
+    """
+    if not enabled or not spec or swatch is None or gm is None or not gm.any():
+        return swatch
+    ctype = str(spec.get("type") or "linear").lower()
+    stops = spec.get("stops") or []
+    if ctype not in ("linear", "radial") or len(stops) < 2:
+        return swatch
+    try:
+        field = target_preview.gradient_field(
+            gm, mode=ctype, angle_deg=float(spec.get("angle") or 0))
+        pts = []
+        for s in stops:
+            hx = str(s.get("px") or "#000000").lstrip("#")
+            if len(hx) != 6:
+                continue
+            col = tuple(int(hx[i:i + 2], 16) for i in (0, 2, 4))
+            pts.append((float(s.get("l", 0)) / 100.0, col))
+        if len(pts) < 2:
+            return swatch
+        pts.sort(key=lambda x: x[0])
+        ps = np.asarray([p[0] for p in pts], np.float32)
+        cs = np.asarray([p[1] for p in pts], np.float32)
+        ch, cw = gm.shape[:2]
+        out = np.zeros((ch, cw, 3), np.float32)
+        for c in range(3):
+            out[..., c] = np.interp(field, ps, cs[:, c]).reshape(ch, cw)
+        return Image.fromarray(np.uint8(np.clip(out, 0, 255)))
+    except Exception as e:                                   # noqa: BLE001
+        sys.stderr.write(f"  [色系渐变] PCA 渐变卡生成失败，用原色卡: {type(e).__name__}: {e}\n")
+        return swatch
+
+
 def _color_anchor_with_ring(base: Image.Image, preview: Image.Image | None,
                             gm: np.ndarray, egm: np.ndarray | None,
                             swatch: Image.Image | None, ring_px: int = 12,
                             preset: dict | None = None, name: str = "",
-                            c1: float = 0.0) -> Image.Image:
+                            c1: float = 0.0, color_spec: dict | None = None,
+                            color_pca_gradient: bool = False) -> Image.Image:
     """色系模式专用 TARGET 锚点。
 
     两种做法（2026-12-01 换代）：
@@ -1465,6 +2101,7 @@ def _color_anchor_with_ring(base: Image.Image, preview: Image.Image | None,
         try:
             if preset is None:
                 cls, sub, _src, preset = _color_class_of_group({"mask": gm, "name": name}, base)
+            swatch = _w1_gradient_card(gm, swatch, color_spec, color_pca_gradient)
             lit, _meta = color_render.recolor(base, [{
                 "mask": gm, "card": swatch, "preset": preset,
                 "seed": _stable_seed(name or "color", 5)}])
@@ -2673,10 +3310,13 @@ def _pbr_texture_pass(out: Image.Image, base: Image.Image, groups: list,
     """
     meta = {"enabled": False, "groups": []}
     pbr_req = req.get("pbr_texture", "auto")
-    # False = 全关；True = 全部组都开；auto/None = 只对绒毛组开。
+    # False = 全关；True = 全部组都开；auto/None = 只对绒毛组开（W2 前行为）。
     if pbr_req is False:
         return out, meta
     auto_fur = (pbr_req is None or pbr_req == "auto")
+    # W2 fabric_pbr_auto_relief：auto 从「仅 fur」扩到带 height/ao 的
+    # 编织/网眼/飞织/荔枝纹/压纹皮革（这些靠真实凹凸图才有质感）。
+    auto_relief = auto_fur and _w1(req, "fabric_pbr_auto_relief")
     try:
         W, H = base.size
         if out.size != (W, H):
@@ -2694,7 +3334,11 @@ def _pbr_texture_pass(out: Image.Image, base: Image.Image, groups: list,
             _gtxt = f"{g.get('mat_name') or ''} {g.get('mat_category') or ''} {pk}".lower()
             _is_fur_group = (_gtype == "fur" or any(
                 k in _gtxt for k in ("fur", "毛", "pile", "sherpa", "绒", "fleece")))
-            if auto_fur and not _is_fur_group:
+            _is_relief_group = (_gtype in ("mesh", "knit", "leather") or any(
+                k in _gtxt for k in ("荔枝", "lychee", "pebble", "压纹", "embossed",
+                                     "网眼", "mesh", "飞织", "flyknit", "编织", "knit", "织纹")))
+            _needs_relief = bool(auto_fur and not _is_fur_group)
+            if _needs_relief and not (auto_relief and _is_relief_group):
                 continue
             gm, area, _bb = _group_mask(base, g)
             if gm is None or area < 900:
@@ -2712,6 +3356,9 @@ def _pbr_texture_pass(out: Image.Image, base: Image.Image, groups: list,
 
             ap, hp = _find("albedo.png"), _find("height.png")
             if not ap and not hp:
+                continue
+            # W2：auto 放行的凹凸类组，必须真的有 height 贴图才铺（否则没意义）
+            if _needs_relief and not hp:
                 continue
             sc = float(_numv(g, "scale", 1.0))
             ox = float(_numv(g, "ox", 0.0))
@@ -2758,9 +3405,20 @@ def _pbr_texture_pass(out: Image.Image, base: Image.Image, groups: list,
 
             new = o.copy()
             if A is not None:
-                lo_ai = recompose._blur(o, sig)
                 lo_pbr = recompose._blur(A, sig)
-                new = lo_ai + (A - lo_pbr) * w_hf
+                # fabric_relief_additive（2026-12-04 回退为默认关）：默认走替换式
+                # `lo_ai + (A-lo_pbr)*w_hf`——把选区内 AI 的高频整层换成面料纹理，
+                # 视觉上才是「真换了一块布」。叠加式 `o + (A-lo_pbr)*w_hf` 保留 AI 原
+                # 布纹，面料感被原纹理稀释，实跑主观明显偏弱（用户 2026-12-04 反馈），
+                # 故只保留为可选开关。离线结构指标支持叠加式（f06 fine +3.31 vs +2.70），
+                # 但那是「保住缝线」的收益，需要时显式传 fabric_relief_additive=True。
+                if _w1(req, "fabric_relief_additive", default=False):
+                    new = o + (A - lo_pbr) * w_hf
+                    info["albedo_mode"] = "additive"
+                else:
+                    lo_ai = recompose._blur(o, sig)
+                    new = lo_ai + (A - lo_pbr) * w_hf
+                    info["albedo_mode"] = "replace"
                 info["albedo_hf"] = round(w_hf, 2)
             if Hh is not None:
                 hfine = Hh - recompose._blur(Hh, max(1.5, sig * 0.25))
@@ -2782,6 +3440,25 @@ def _pbr_texture_pass(out: Image.Image, base: Image.Image, groups: list,
 
             alpha = recompose._feather_mask(gm.astype(np.float32), border_px=2.0)
             alpha = np.clip(alpha, 0.0, 1.0)[..., None]
+            # fabric_relief_auto_gain（默认关）：逐组按「结构守卫」选注入档位。
+            # 依据 2026-12-04 实测（reports/relief-gain-sweep.md）：满注入在 6/9 组上
+            # 是「用缝线/裁片边界换皮纹」（f06 的缝线与标签直接糊掉），
+            # 而网眼/绗缝等 3/9 组满注入反倒抬高结构。全局降档会同时废掉后者的收益，
+            # 因此只能逐组选：coarse 不许明显变差，且 fine 要真的涨，否则不注入。
+            if _w1(req, "fabric_relief_auto_gain", default=False):
+                try:
+                    from quality_metrics import pick_relief_gain as _pick_gain
+                    cand = {}
+                    for _g in (0.25, 0.5, 0.75, 1.0):
+                        cand[_g] = Image.fromarray(
+                            np.clip(o + (new - o) * _g, 0, 255).astype(np.uint8))
+                    gain = float(_pick_gain(out, cand, base, gm))
+                    info["auto_gain"] = round(gain, 2)
+                    if gain < 1.0:
+                        new = o + (new - o) * gain
+                except Exception as _e:                  # noqa: BLE001
+                    sys.stderr.write("  [PBR auto_gain] 退回 1.0: %s: %s\n"
+                                     % (type(_e).__name__, _e))
             o = o * (1.0 - alpha) + new * alpha
             touched = True
             meta["groups"].append(info)
@@ -2876,7 +3553,13 @@ def _color_render_pass(out: Image.Image, base: Image.Image, groups: list,
                 continue                     # AI 这一组已经合格，不碰它
             items.append({"mask": gm, "card": card, "preset": preset,
                           "strength_color": wc, "strength_light": wl,
-                          "strength_detail": wd})
+                          "strength_detail": wd,
+                          # color_chroma_fix 默认关（2026-12-04 回退）：该开关会整组
+                          # 旋转色相（±90° 内）并把彩度下限压到 0.35，实跑表现为「选了
+                          # 砖红出橙、选中性色发灰」，且与 color_render.py 里
+                          # `it.get("color_chroma_fix", False)` 的注释「默认关，供 A/B」
+                          # 一致。需要试新逻辑时显式传 color_chroma_fix=True。
+                          "color_chroma_fix": _w1(req, "color_chroma_fix", default=False)})
         if not items:
             return out, {"enabled": False, "groups": info, "skipped": True}
         res, _rmeta = color_render.correct(out, base, items)
@@ -2889,7 +3572,8 @@ def _color_render_pass(out: Image.Image, base: Image.Image, groups: list,
 
 def _fade_color_ring(out: Image.Image, base: Image.Image, masks: list,
                      expanded_masks: list, ring_px: int,
-                     ring_min_alpha: float = 0.25) -> tuple[Image.Image, dict]:
+                     ring_min_alpha: float = 0.25,
+                     smooth_zero_tail: bool = False) -> tuple[Image.Image, dict]:
     """把「选区外扩的那一圈」按距离羽化掉，让换色的边自然落下去。
 
     为什么需要：送 AI 的 mask 比用户选区大一圈（缓冲圈），让它有延伸和过渡的
@@ -2931,11 +3615,17 @@ def _fade_color_ring(out: Image.Image, base: Image.Image, masks: list,
                 floor_a = 0.25
             floor_a = max(0.0, min(0.5, floor_a))
             prev = gm
+            # W1 smooth_zero_tail：最外 min(3,max(2,ring_px//3)) 圈从 floor_a 余弦
+            # 衰减到 0，消除「圈外沿还留 25% 新色 → 圈外一像素归零」的断崖。
+            tail = min(3, max(2, int(ring_px) // 3)) if smooth_zero_tail else 0
             for k in range(1, int(ring_px) + 1):
                 cur = _dilate_square(prev, 1)
                 band = cur & ~prev
                 if band.any():
                     a = floor_a + (1.0 - floor_a) * max(0.0, 1.0 - (k / float(ring_px)))
+                    if tail and k > int(ring_px) - tail:
+                        t = (k - (int(ring_px) - tail)) / float(tail)
+                        a *= 0.5 * (1.0 + np.cos(np.pi * min(1.0, t)))
                     alpha_all[band] = np.maximum(alpha_all[band], a)
                 prev = cur
             touched |= ring
@@ -2984,9 +3674,9 @@ def _color_fill_uncovered(out: Image.Image, base: Image.Image, groups: list,
         except (TypeError, ValueError):
             thr = 9.0
         try:
-            min_ratio = float(req.get("color_fill_min", 0.02))
+            min_ratio = float(req.get("color_fill_min", 0.005))
         except (TypeError, ValueError):
-            min_ratio = 0.02
+            min_ratio = 0.005
         touched = False
         for gi, g in enumerate(groups):
             gm, area, _ = _group_mask(base, g)
@@ -2996,6 +3686,24 @@ def _color_fill_uncovered(out: Image.Image, base: Image.Image, groups: list,
             if card is None:
                 continue
             untouched = (diff < thr) & gm
+            # W1：半透明残影也计入漏画 —— 只比像素差会把「AI 薄薄盖了一层、
+            # 视觉上仍是原色」判成已画。ΔE(out,base) < ΔE(out,target) 说明成片
+            # 离原色更近，同样是没染到位。开关 color_ghost_fill。
+            if _w1(req, "color_ghost_fill") and _COLOR_ENGINE:
+                try:
+                    hex_t = "#%02x%02x%02x" % tuple(
+                        int(np.asarray(card.convert("RGB")).reshape(-1, 3).mean(axis=0)[c])
+                        for c in range(3))
+                    lab_b = color_render.rgb2lab(color_render.to_linear(b.astype(np.uint8)))
+                    lab_o = color_render.rgb2lab(color_render.to_linear(o.astype(np.uint8)))
+                    trgb = np.array([[int(hex_t[i:i + 2], 16)
+                                      for i in (1, 3, 5)]], np.uint8)
+                    lab_t = color_render.rgb2lab(color_render.to_linear(trgb))[0]
+                    de_b = np.sqrt(((lab_o - lab_b) ** 2).sum(axis=2))
+                    de_t = np.sqrt(((lab_o - lab_t) ** 2).sum(axis=2))
+                    untouched |= ((de_b < de_t) & gm)
+                except Exception:                             # noqa: BLE001
+                    pass
             if untouched.sum() < max(256.0, area * min_ratio):
                 continue
             # 开运算去散点：白鞋换米白时「巧合相似」都是细碎噪点，
@@ -3210,7 +3918,8 @@ def _quality_guard(out: Image.Image, raw_out: Image.Image, base: Image.Image,
 
 def _structure_align(base_bytes: bytes, base: Image.Image, groups: list,
                      mode: str = "gaps", radius_px: int = 0,
-                     skip_edited: bool = True) -> tuple[list, dict]:
+                     skip_edited: bool = True,
+                     snap_unrecognized: bool = False) -> tuple[list, dict]:
     """把「手画的选区」对齐到原图真实结构上。
 
     两种模式：
@@ -3289,6 +3998,21 @@ def _structure_align(base_bytes: bytes, base: Image.Image, groups: list,
                        key=lambda x: x[1])[0]
             cls = mats[kind]
             if int((gm & cls).sum()) < max(100, int(gm.sum()) * 0.05):
+                # W1 snap_unrecognized：手绘小块几乎不在任何材质内（ratio<0.05），
+                # 默认跳过；开启时用 G2 局部吸附把它吸到最近真实颜色边界并打标。
+                if snap_unrecognized and mask_ops is not None:
+                    try:
+                        snapped = mask_ops.local_edge_snap(gm, base)
+                        if snapped is not None and snapped.any():
+                            groups[gi]["mask"] = snapped
+                            groups[gi]["_unrecognized_region"] = True
+                            meta["snapped"] = meta.get("snapped", 0) + 1
+                            meta["enabled"] = True
+                            sys.stderr.write(
+                                f"  [未识别吸附] 第 {gi + 1} 组手绘区已吸附到真实边界\n")
+                    except Exception as e:                    # noqa: BLE001
+                        sys.stderr.write(
+                            f"  [未识别吸附] 失败，沿用原选区: {type(e).__name__}: {e}\n")
                 continue
             band = _dilate_square(gm, R) & cls & ~all_sel
             if not band.any():
@@ -3364,6 +4088,24 @@ def _fill_uncovered(out: Image.Image, base: Image.Image, groups: list,
             if gm is None or area < 256:
                 continue
             untouched = (diff < thr) & gm
+            # 目标色参照：面料取 swatch 中位色，色系取单色。下面「AI 到底铺没铺料」
+            # 的自检要用它。取不到就置 None，自检退回旧的彩度口径。
+            _tgt_rgb = None
+            try:
+                _hex0 = g.get("color") or ""
+                if not _hex0 and isinstance(g.get("color_spec"), dict):
+                    _st0 = g["color_spec"].get("stops") or []
+                    _hex0 = (_st0[0].get("px") or "") if _st0 else ""
+                if _hex0:
+                    _tgt_rgb = np.array(
+                        [int(str(_hex0).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)],
+                        dtype=np.float32)
+                elif g.get("fabric"):
+                    _sw0 = Handler._decode_image(g.get("fabric") or "")
+                    if _sw0 is not None:
+                        _tgt_rgb = _median_rgb(_sw0)
+            except Exception:                            # noqa: BLE001
+                _tgt_rgb = None
             # 2026-12-02 修正：旧版只用「整个选区重叠最多的那一类材质」当守卫，
             # 用户勾的选区常跨多个部件（网眼+皮革拼条+包边），主类别之外的漏画
             # 被整块裁掉 —— 表现就是「选区只生成了一部分」。改为：按未动区域
@@ -3407,6 +4149,80 @@ def _fill_uncovered(out: Image.Image, base: Image.Image, groups: list,
                                 untouched = untouched & guard
                     except Exception:                      # noqa: BLE001
                         pass
+            # 第二判据：彩度（coverage_fill_neutral，默认 auto）。
+            # diff=|out-base| 只能认出「没动过的原图」。AI 若把白中底压平后又重画一遍
+            # 白（f06 实测：选区内彩度中位 2.7，与原图白底几乎同色），diff 立刻 >10，
+            # 被判成「AI 已生成」跳过 —— 面积只补到 60%，剩下大片白斑。实测那 21%
+            # 被漏掉的像素全是中性色（发泡/橡胶 C≈3），而面料 C≈25~30，彩度分得开。
+            # 为免把 AI 正常渲染出的皮革高光（亮而低彩，实测占 6.5%）也当残留抹掉，
+            # 先用 ok 区自检：ok 区本身是中性色 → AI 根本没上色 → 中性像素一律算残留；
+            # ok 区是面料色 → 那些低彩像素是高光，保持旧行为。
+            _neu = str(req.get("coverage_fill_neutral", "auto"))
+            _ai_blank = False
+            if _neu != "off":
+                try:
+                    lab_chk = recompose.rgb_to_lab(o)
+                    c_o = np.sqrt(lab_chk[..., 1] ** 2 + lab_chk[..., 2] ** 2)
+                    l_o = lab_chk[..., 0]
+                    ok0 = gm & ~untouched
+                    c_thr = float(req.get("coverage_fill_neutral_chroma", 8.0))
+                    l_thr = float(req.get("coverage_fill_neutral_min_l", 60.0))
+                    # 自检「AI 到底有没有铺料」：优先用铺料口径（色度是否转向目标色），
+                    # 只有目标色与底图本来就接近时才退回彩度口径。
+                    # 旧实现只看着色后 ok 区的彩度中位，f01 那种「大面板铺了、包边留着」
+                    # 会被判成没铺（ok 区正好是橄榄绿包边，C≈10），然后整片平涂，
+                    # 把包边和走线一起抹掉 —— 成片比原片更差。
+                    _pf, _psep = painted_fraction(o, base, gm, _tgt_rgb)
+                    if _psep >= UNCOVERED_SEP_MIN:
+                        _pmin = float(req.get("coverage_fill_min_painted", 0.05))
+                        _ai_blank = _pf < _pmin
+                    else:
+                        _ai_blank = (ok0.sum() < max(256.0, area * 0.02)
+                                     or float(np.median(c_o[ok0])) < c_thr * 1.5)
+                    # 2026-12-04 第二判据：铺料低 ≠ AI 没画。f03 画了深灰网眼
+                    # （非目标白）铺料仅 1.0%，旧逻辑补白后灰/白网眼交错成鳞片状，
+                    # 比不补更差。raw 相对 base 的大面积变化可与真没画分开：
+                    # f03 changed 54.7% / dE90 17.28，f08 真没画 37.0% / 6.12。
+                    # 命中就整组跳过补齐（保留 AI 原片），且必须在上面的 add
+                    # 之前判断 —— 一旦叠白再算就分不开了。
+                    # 2026-12-04 二次修正：真实生图 f03 新样本铺料 5.74% 越过
+                    # _ai_blank 的 5% 门控，但 changed=96%/dE90=41 明显画错色。
+                    # 检查条件放宽到铺料 <15%（WRONG_COLOR_PAINT_MAX），
+                    # 主判据的补齐触发阈值不变；全 9 组核对无误伤（见常量注释）。
+                    # 只对铺料口径适用的组（sep 足够）启用，避免误伤同色换料。
+                    # 开关 coverage_fill_wrong_color_guard=False 回到旧行为。
+                    if (_psep >= UNCOVERED_SEP_MIN and _pf < WRONG_COLOR_PAINT_MAX
+                            and req.get("coverage_fill_wrong_color_guard", True) is not False):
+                        _wrong, _wi = painted_wrong_color(
+                            Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)), base, gm)
+                        if _wrong:
+                            meta["groups"].append({
+                                "group": gi + 1, "name": g.get("name"),
+                                # 保留 filled_px/ratio=0，避免 cov_meta 日志遍历
+                                # 时 KeyError（同批一组跳过、一组补齐的情形）
+                                "filled_px": 0, "ratio": 0.0,
+                                "skipped_wrong_color": True,
+                                "changed": _wi["changed"], "de_p90": _wi["de_p90"]})
+                            sys.stderr.write(
+                                f"  [漏画补齐] 第 {gi + 1} 组 AI 画了但画错色"
+                                f"（变化 {_wi['changed']:.1%} / dE90 {_wi['de_p90']:.1f}），"
+                                f"跳过补齐，保留 AI 原片\n")
+                            continue
+                    if _neu == "always" or _ai_blank:
+                        add = gm & (c_o < c_thr) & (l_o > l_thr)
+                        if add.sum() >= max(256.0, area * 0.01):
+                            untouched = untouched | add
+                            sys.stderr.write(
+                                f"  [漏画补齐] 第 {gi + 1} 组 AI 未上色（铺料 "
+                                f"{100 * _pf:.1f}%，ok 区彩度中位 "
+                                f"{float(np.median(c_o[ok0])) if ok0.any() else 0:.1f}），"
+                                f"补中性残留 {int(add.sum())}px"
+                                f"（占该组 {100.0 * add.sum() / area:.0f}%）\n")
+                    # 同一份自检结果留给下面的颜色对齐用（_ai_blank 在同一轮循环
+                    # 作用域内）：AI 没上色时 ok 区是白底，拿它当对齐基准会把补丁
+                    # 又拉回白色（实测 136,132,126）。
+                except Exception:                      # noqa: BLE001
+                    pass
             if untouched.sum() < max(256.0, area * min_ratio):
                 continue
             # 形态学清理：只抹散点噪点，不再用大核开运算把细长拼条整条磨掉。
@@ -3447,8 +4263,33 @@ def _fill_uncovered(out: Image.Image, base: Image.Image, groups: list,
             fill = np.asarray(fill_im.convert("RGB"), dtype=np.float32)
             # 颜色/明暗对齐：把补丁拉到周围「AI 已生成」区域的色度与亮度上，
             # 否则补出来会比周围亮一档，像打了补丁。
+            # coverage_fill_align（默认 auto）：该对齐假定 ok 区真是 AI 生成好的结果；
+            # 但 AI 大范围漏画时（实测 f06 漏画 61%）ok 区自己也是原图白色，棕色补丁
+            # 会被整体拉白 —— 面积补上了、颜色一点没补上。auto 下若 ok 区与底图几乎
+            # 一致（=同样是没动过的原图），判定基准不可信，跳过颜色对齐，保留 swatch
+            # 本色 + 底图明暗。false 强制跳过，true 恢复旧行为。
             ok = gm & ~untouched
-            if ok.sum() > 200:
+            _align_req = req.get("coverage_fill_align", "auto")
+            _align = _align_req is not False
+            if _align and _align_req == "auto" and _ai_blank:
+                # AI 没上色 ⇒ ok 区是白底，不能当基准。这条比下面的 |ΔL| 判据更早、
+                # 也更准：ok 区只有 2% 时 ΔL 可能照样很大（AI 白 vs 底图灰白），
+                # 判据会放行，补丁被整体拉白。
+                _align = False
+                sys.stderr.write(
+                    f"  [漏画补齐] 第 {gi + 1} 组 AI 未上色，跳过颜色对齐\n")
+            if _align and _align_req == "auto" and ok.sum() > 200:
+                try:
+                    _db = float(abs(recompose.rgb_to_lab(o)[..., 0][ok].mean()
+                                    - recompose.rgb_to_lab(b)[..., 0][ok].mean()))
+                    if _db < float(req.get("coverage_fill_align_min_dl", 3.0)):
+                        _align = False
+                        sys.stderr.write(
+                            f"  [漏画补齐] 第 {gi + 1} 组 ok 区与底图仅差 {_db:.1f} L"
+                            f"（AI 未真正改色），跳过颜色对齐，避免补丁被拉白\n")
+                except Exception:                            # noqa: BLE001
+                    pass
+            if _align and ok.sum() > 200:
                 try:
                     lab_o = recompose.rgb_to_lab(o)
                     lab_f = recompose.rgb_to_lab(fill)
@@ -3853,7 +4694,8 @@ def _weight_direct_lock_block(base: Image.Image, groups: list[dict],
                               mask_map: list[int] | None = None,
                               anchor_map: list[int] | None = None,
                               ao_map: list[int] | None = None,
-                              relief_map: list[int] | None = None) -> str:
+                              relief_map: list[int] | None = None,
+                              intent_mode: bool = False) -> str:
     """权重直传专用「施工单」：把每块选区的面料 Figure 编号 + 全部滑块数值写成必做项。
 
     与两阶段的 _control_lock_block 有本质区别：直传时 Figure 1 是**没换面料的
@@ -3898,114 +4740,67 @@ def _weight_direct_lock_block(base: Image.Image, groups: list[dict],
         lines.append(head + ":")
 
         if mat:
-            mtype_txt = "very short cropped pile (short-pile plush)" if short_pile else mtype
-            lines.append(f"    MATERIAL = {mat}" + (f" ({mtype_txt})" if mtype_txt else "")
-                         + ". Use THIS swatch's exact colour, weave, print and motif — "
-                           "never a similar fabric, never a blend of swatches.")
-            if short_pile:
-                lines.append("    PILE LENGTH = VERY SHORT, dense and even — the surface is a "
-                             "flat velvet-like nap. NO long individual hairs, NO shaggy/spiky "
-                             "strands, NO fuzzy flyaway outline. Keep edges tidy and tight.")
+            mtype_txt = "very short pile" if short_pile else mtype
+            lines.append(f"    MATERIAL = {mat}" + (f" ({mtype_txt})" if mtype_txt else ""))
         else:
-            lines.append(f"    MATERIAL = the fabric shown in Figure {fig}, exactly as supplied.")
+            lines.append(f"    MATERIAL = swatch Figure {fig}.")
 
+        # 任务卡：删除 scale/ox/oy/rot/opacity/bright 的数值文本，只保留 motif count
+        # （across/down）—— 数值已烤进 TARGET 锚点，文字再写一遍是冗余且易被端点截断。
+        #
+        # 2026-12-04：随机粒面不能给「母题周期」，但**必须给颗粒尺寸**。
+        # 只写「随机、不规则」而不给大小，模型会自己把颗粒画小画密，退化成规则蜂窝
+        # （f04 实测：橙红荔枝纹被画成一遍遍重复的网格，换任何后处理都救不回来）。
+        # 所以这类材质拆成两句：① 尺寸锚点（颗粒多少 px、横跨选区几颗）
+        # ② 形态约束（不规则、不对齐成行列）。
+        no_period = mtype in ("leather", "pu", "suede", "fur", "patent", "rubber")
         per = None
+        fab_w = None
         if sc > 0:
             try:
                 fab = _b64_to_image(g.get("fabric") or "")
                 if fab is not None:
                     per = _motif_period(np.asarray(fab.convert("L"), dtype=np.float32))
+                    fab_w = fab.width
             except Exception:
                 per = None
-        if sc > 0 and per:
-            target = per * sc
+        # 2026-12-07 意图模式：颗粒形态由主模板的「曲率函数 + 禁平铺」负责，
+        # 施工单不再写任何颗粒数字。A/B 实测（reports/lovart_intent_ab/）中，
+        # 带 MOTIFS 数字的工程写法把鞋底/鞋带/内衬全改黑，意图写法不带数字则
+        # 保护部件全守住。数字是「工程指令」，会盖过主模板的视觉意图。
+        if sc > 0 and per and not intent_mode:
+            # 尺度换算：小样的像素周期不能直接当鞋面的像素周期。
+            # swatch 512px 铺到 828px 宽的选区，颗粒要放大 828/512≈1.6 倍；
+            # 漏掉这步会把颗粒算小一半以上，模型照着画就变成 60 多颗的密网格
+            # （f04 实测：per=13px 直接当鞋面周期 → 61 颗横跨，视觉上就是蜂窝）。
+            tile = max(1.0, (x1 - x0) / max(1, fab_w or (x1 - x0))) * sc
+            target = per * tile
             across = (x1 - x0) / target if target > 0 else 0
             down = (y1 - y0) / target if target > 0 else 0
+            if no_period:
+                lines.append(
+                    f"    SURFACE = random {mtype or 'grain'} taken from the swatch, "
+                    f"with NO repeating grid. Grain size anchor: ≈{target:.0f}px per "
+                    f"granule at Figure 1 scale, i.e. about {across:.0f} granules across "
+                    f"× {down:.0f} down this panel — match that SIZE. Spacing stays "
+                    f"irregular (varied granule size, wandering rows); never align the "
+                    f"granules into a regular lattice, honeycomb or tile repeat.")
+            else:
+                lines.append(
+                    f"    MOTIFS ≈{across:.1f} across × {down:.1f} down (match TARGET).")
+        elif sc > 0 and no_period:
             lines.append(
-                f"    SCALE = ×{sc:.3f}. Swatch motif period ≈{per:.0f}px; on the shoe a good "
-                f"match is ≈{target:.0f}px — about {across:.1f} motifs across × "
-                f"{down:.1f} down inside this white region. Use this as a guide rather than "
-                f"a 'nice-looking' density. The TARGET figure already shows roughly this "
-                f"density — take its motif size and spacing as the reference; prefer it to "
-                f"the swatch's own size or a 'typical' fabric scale."
-            )
-        else:
-            lines.append(
-                f"    SCALE = ×{sc:.3f} relative to Figure {fig} ({mode} layout). "
-                "The TARGET figure shows roughly this scale — use its motif size "
-                "and spacing as the reference rather than the swatch's own scale.")
-
-        lines.append(f"    ROTATION = {rot:+.1f}° clockwise from Figure {fig}'s printed orientation.")
-        lines.append(f"    BRIGHTNESS = ×{br:.2f} applied to THIS FABRIC ONLY; the shoe's own "
-                     f"highlights, shadows and lighting stay exactly as Figure 1.")
-        if abs(op - 1.0) < 0.01:
-            lines.append("    OPACITY = 100% — the swatch fully replaces the original panel.")
-        else:
-            lines.append(f"    OPACITY = {op*100:.0f}% — blend the swatch over the original "
-                         f"panel at this strength, not full replacement.")
-        if ao_map and i < len(ao_map) and ao_map[i]:
-            lines.append(
-                f"    AO RELIEF (use as a reference where available) = Figure {ao_map[i]} is THIS "
-                "swatch's ambient-occlusion map: dark = deep weave / dense pile / "
-                "recess, light = raised open surface. Use it to guide the fabric's weave depth, nap "
-                "density and self-shadow. The figure is GREY SHADING "
-                "GUIDANCE — avoid transferring its grey tone onto the fabric's colour, "
-                "or treating it as a mask or image content."
-            )
-        rf = relief_map[i] if (relief_map and i < len(relief_map)) else 0
-        if rf:
-            lines.append(
-                f"    RELIEF MAP (reference) = Figure {rf} shows THIS swatch's HEIGHT map "
-                "(left, brighter = higher) and NORMAL map (right, colour = surface facing). "
-                "Use it as a guide for micro-relief in the texture and light: crowns catch the "
-                "light, valleys keep their own shadow, grazing angles compress the pattern. "
-                "Keep the shoe structure as drawn — the panel, seams and outline stay in place. "
-                "It is a SURFACE GUIDE, not a colour source and not a mask."
-            )
-        else:
-            lines.append(
-                "    RELIEF = reproduce the swatch's own weave / grain / cracks as real "
-                "surface depth with light and shadow, not as a printed picture. Only build "
-                "bulk the swatch actually shows."
-            )
+                "    SURFACE = random grain/pile taken from the swatch. NO repeating "
+                "motif grid, NO tile rows, NO honeycomb: keep the swatch's own grain "
+                "size, spacing irregular, never aligned into a lattice.")
+        # short_pile / AO / RELIEF 都由主模板 [RULE] 统一覆盖，不再逐组重复。
 
     if not lines:
         return ""
     color_rule = ""
     if any(color_map or []):
-        color_rule = (
-            "  REGION ID MAP IS AUTHORITATIVE: each solid colour belongs to the Region line\n"
-            "  that lists that EXACT RGB value. Match by colour, never by position or guess.\n"
-        )
-    return (
-        "[BUILD ORDER — REFERENCE GUIDANCE]\n"
-        "Figure 1 is the original shoe. It does not yet contain the target fabric. "
-        "Use the swatches and the values below as the reference for the change.\n"
-        + "\n".join(lines) + "\n" + color_rule +
-        "\n  KEEP THE SHOE'S CONSTRUCTION: the shoe keeps its complete construction. Every sole tread / lug /\n"
-        "  groove, embossed logo, stitch row, seam, eyelet, panel edge, thickness and relief\n"
-        "  are best kept as in Figure 1 — this also applies when the sole itself is the replaced region.\n"
-        "  Avoid carving, smoothing, swelling, rolling, stepping, adding, removing or moving structural detail.\n"
-        "  SURFACE CHARACTER: the fabric's character is mainly expressed in TEXTURE, LIGHT and\n"
-        "  PERCEIVED DEPTH — raised weave / jacquard, two layered fabrics, lychee-pebbled\n"
-        "  grain, braided cords and deep pile can show crowns catching the light, dark\n"
-        "  fissures / valleys, small cast shadows and compression over the EXISTING curve.\n"
-        "  Keep that on the existing geometry rather than changing the outline,\n"
-        "  bulging the panel or relocating a seam. Keep the same single shoe, camera and pose,\n"
-        "  and keep pixels outside the mask close to Figure 1. A thin flat fabric need not be given bulk.\n"
-        "  BOUNDARY RENDER (all three): (a) region → shoe edge, (b) region →\n"
-        "  adjacent region edge, (c) material → different-material edge. At each boundary\n"
-        "  carry the fabric up to the line with a natural seam/contact shadow. Avoid bare\n"
-        "  rims, raw cuts, halos, gaps, leftover original strips or sticker outlines.\n"
-        "  Grey feather pixels at the mask edge still belong to the region.\n"
-        "  WORK ONE REGION AT A TIME: (1) find THIS region's white pixels in its own mask\n"
-        "  Figure; (2) use THIS region's swatch Figure — not the previous region's,\n"
-        "  not a blend of several; (3) take SCALE / ROTATION / BRIGHTNESS / OPACITY as guidance,\n"
-        "  and use the region's AO relief for shading; (4) render the boundaries as above; (5) keep\n"
-        "  black pixels close to Figure 1. Then move to the next region's figures.\n"
-        "  FINAL RECHECK: right swatch? right motif count? right angle and brightness? all\n"
-        "  structure from Figure 1 still present? all three boundary types rendered?"
-    )
+        color_rule = "  REGION ID MAP authoritative: match the Region line with that exact RGB.\n"
+    return ("[BUILD ORDER]\n" + "\n".join(lines) + "\n" + color_rule)
 
 
 def _color_build_order(base: Image.Image, groups: list[dict],
@@ -4038,10 +4833,7 @@ def _color_build_order(base: Image.Image, groups: list[dict],
 
         # 材质由选区图判读，不给标签、不给关键词暗示。
         if matref_map and i < len(matref_map) and matref_map[i]:
-            lines.append(
-                f"    MATERIAL REFERENCE F{matref_map[i]} = original UNCOLOURED pixels of THIS "
-                "selection (outside dimmed grey). Identify the surface here — not from the name — "
-                "and apply its response.")
+            lines.append(f"    MATERIAL REFERENCE F{matref_map[i]} = this region's original pixels.")
         mode = spec.get("mode") or "gradient"
         ctype = spec.get("type") or "linear"
         stops = spec.get("stops") or []
@@ -4055,27 +4847,36 @@ def _color_build_order(base: Image.Image, groups: list[dict],
         if mode == "solid" or len(stops) == 1:
             lines.append(f"    COLOUR = SOLID {stop_txt}.")
         elif ctype == "radial":
-            lines.append(f"    COLOUR = RADIAL GRADIENT: {stop_txt} — radiates from the region "
-                         "centre outward in the card's order, bending with the panel's real form.")
+            lines.append(f"    COLOUR = RADIAL: {stop_txt} — centre to edge.")
         else:
             angle = float(spec.get("angle") or 0)
-            lines.append(f"    COLOUR = LINEAR GRADIENT at {angle:.0f}°: {stop_txt} — transitions "
-                         "along that direction with those exact stops, following the panel's folds "
-                         "and facing angle.")
+            lines.append(f"    COLOUR = LINEAR {angle:.0f}°: {stop_txt}.")
 
     if not lines:
         return ""
-    return (
-        "[BUILD ORDER — REFERENCE GUIDANCE]\n"
-        "Figure 1 is the original shoe and does not yet contain these colours; use Figure 1's "
-        "own light (P1-P5) as the guide.\n"
-        + "\n".join(lines) + "\n"
-        "  KEEP THE SHOE'S CONSTRUCTION: colour only — every sole tread / lug / groove, embossed logo, stitch "
-        "  row, seam, eyelet, panel edge, thickness and relief in Figure 1 is best kept as drawn, "
-        "  even when the sole itself is the region being recoloured.\n"
-        "  RECHECK: card colour? material judged from the REFERENCE, not the name? texture, "
-        "  stitches and logo intact? no flat field or sticker edge?"
-    )
+    # W1：删去与主提示词 R1~R7 重复的物理/几何长段，只留逐组颜色数值。
+    return "[BUILD ORDER]\nFigure 1 shows the original light; apply these colours to it.\n" + "\n".join(lines)
+
+
+def _w1_trim_color_prompt(prompt: str, budget: int = 2500) -> str:
+    """W1 color_prompt_budget：仅在超预算时删冗余句，保证 <=2500 字符。
+
+    只用 R1~R7 / 顶部 REGION 行已经表达过的信息：
+      1) BUILD ORDER 的引导句与 R1/R3 重复；
+      2) MATERIAL REFERENCE Fxx 的释义与顶部 "MATERIAL Fxx" 及 R6 重复。
+    prompt 未超预算时原样返回，绝不影响既有样本。
+    """
+    try:
+        limit = int(budget)
+    except (TypeError, ValueError):
+        limit = 2500
+    if len(prompt) <= limit:
+        return prompt
+    out = prompt.replace(
+        "Figure 1 shows the original light; apply these colours to it.\n", "", 1)
+    if len(out) > limit:
+        out = out.replace(" = this region's original pixels.", " = original.")
+    return out
 
 
 def _enforce_region_and_transform(model_out: Image.Image, base: Image.Image,
@@ -4773,6 +5574,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_render(raw)
             if path == "/api/color_preview":
                 return self.api_color_preview(raw)
+            if path == "/api/pattern_preview":
+                return self.api_pattern_preview(raw)
             if path == "/api/tile":
                 return self.api_tile(raw)
             if path == "/api/fabrics/tile":
@@ -5361,7 +6164,18 @@ class Handler(BaseHTTPRequestHandler):
             mtype = fabric_material.type_from_name(mat, mcat) if mat else ""
             # 黑名单：这些材质表面是无周期粒面/绒面，高频是随机噪点，回注反而变脏。
             # 未识别（mtype=""）的按「有织纹」处理——人字纹/亚麻等很多中文名识别不出类型。
-            if mtype in ("leather", "suede", "fur", "patent"):
+            # W2：荔枝纹/压纹皮革有清晰的颗粒周期，从黑名单里放出来，用 sig=4.5/mix=0.30
+            # 回注微凹凸（光面漆皮 patent / 光滑平纹皮仍跳过）。
+            _pebble = bool(mtype in ("leather", "pu") and any(
+                k in f"{mat} {mcat}".lower() for k in
+                ("荔枝", "lychee", "pebble", "压纹", "embossed")))
+            if _w1(req, "fabric_texture_relief") and _pebble:
+                gi_pebble = True
+            else:
+                gi_pebble = False
+            _skip = ("suede", "fur", "patent") if _w1(req, "fabric_texture_relief") \
+                else ("leather", "suede", "fur", "patent")
+            if mtype in _skip and not gi_pebble:
                 sys.stderr.write(
                     f"  [织纹保真] 第 {gi + 1} 组材质={mtype}（无周期织纹），跳过\n")
                 continue
@@ -5491,6 +6305,12 @@ class Handler(BaseHTTPRequestHandler):
             # sigma 要覆盖到「母题周期」这个量级，织纹本身才会落进高频被回注；
             # 取周期量级而非 1/3 周期（后者只回注噪点，孔洞拓扑仍留在 AI 低频里）。
             sigma = float(max(6.0, min(sigma_cap, period * 1.05)))
+            # W2：荔枝纹/压纹皮革用细尺度微纹理参数回注（sig=4.5, mix=0.30），
+            # 只作用于本组，不改全局 mix / 其他组。
+            mix_g = mix
+            if gi_pebble:
+                sigma = 4.5
+                mix_g = 0.30
 
             # ---- 3) LAB 明度频带分离：低频 AI + 高频参考，色度不动 ----
             try:
@@ -5530,9 +6350,9 @@ class Handler(BaseHTTPRequestHandler):
                     s_rf = float(tex_hf[gm].std())
                     if s_ai > 1e-3 and s_rf > 1e-3:
                         tex_tgt = tex_hf * (s_ai / s_rf)
-                        blended = (1.0 - mix) * hf_ai + mix * tex_tgt
+                        blended = (1.0 - mix_g) * hf_ai + mix_g * tex_tgt
                         if ao_struct is not None:
-                            blended = blended + ao_struct * mix * float(
+                            blended = blended + ao_struct * mix_g * float(
                                 req.get("texture_fidelity_ao", 0.20))
                         b_std = float(blended[gm].std())
                         if b_std > 1e-3:
@@ -5559,10 +6379,10 @@ class Handler(BaseHTTPRequestHandler):
                     except (TypeError, ValueError):
                         alb_lum = 0.5
                     alb_lum = max(0.0, min(1.0, alb_lum))
-                    lum = tex_hf * mix * alb_lum
-                    lab_a[..., 0] = low_a + lum + ao_struct * mix * ao_gain
+                    lum = tex_hf * mix_g * alb_lum
+                    lab_a[..., 0] = low_a + lum + ao_struct * mix_g * ao_gain
                 else:
-                    lab_a[..., 0] = low_a + tex_hf * mix
+                    lab_a[..., 0] = low_a + tex_hf * mix_g
                 # 交界压边由独立的 _structure_relation_pass 统一处理（覆盖所有面料）
                 cand = recompose.lab_to_rgb(lab_a)
             except Exception as e:                               # noqa: BLE001
@@ -5607,7 +6427,11 @@ class Handler(BaseHTTPRequestHandler):
         开关：req["structure_relation"]=False；强度 req["edge_contact_gain"]。
         """
         meta = {"enabled": False, "groups": 0, "edge_gain": 0.0, "error": None}
-        if req.get("structure_relation") is False or req.get("color_mode"):
+        # W1：色系默认仍不走（保持面料零副作用）；仅当 color_seam_fit 显式开启且
+        # _allow_color=True 时才放行。面料默认路径（req 无 color_mode）完全不变。
+        if req.get("structure_relation") is False:
+            return out, meta
+        if req.get("color_mode") and not req.get("_allow_color_seam"):
             return out, meta
         # 2026-12-02：默认 0.7 → 0.35。0.7 在绒毛/皮革/中底交界会叠出一圈
         # 明显黑线（用户反馈「边缘黑描边」）；0.35 仍保留厚度感但不脏边。
@@ -5722,6 +6546,69 @@ class Handler(BaseHTTPRequestHandler):
             "ms": round((time.time() - t0) * 1000),
         })
 
+    # ---------------- 图案替换：本地效果图预览 ----------------
+    def api_pattern_preview(self, raw: bytes):
+        """图案替换「效果图预览」：确定性物理渲染，纯本地、不调 AI。
+
+        与 /api/color_preview 同构，只是把换色引擎换成图案引擎：
+        图案作为反照率乘回原图的 shading / edge_ao，所以皮革粒纹、缝线暗沟、
+        叠压边的接触阴影都会透出来，而不是贴一张平面贴纸。
+
+        请求体（与 /api/generate 的 pattern 分支同构）：
+            {"image_id"|"base", "groups":[{masks, pattern|fabric, scale, ox, oy, rot, mode,
+                                          mat_name, mat_category}], "preview_max_side": 960}
+        返回：{"ok":true,"image":"data:image/jpeg;base64,...","width","height","ms"}
+        """
+        t0 = time.time()
+        if not _PATTERN_ENGINE or pattern_render is None or pattern_bridge is None:
+            return self._json({
+                "ok": False,
+                "msg": "图案渲染引擎未加载（pattern_render / pattern_bridge 导入失败），"
+                       "请查看服务端启动日志",
+            }, 503)
+        try:
+            req = json.loads(raw.decode("utf-8"))
+        except Exception:
+            return self._json({"ok": False, "msg": "请求体不是合法 JSON"}, 400)
+        base, _ = self._base_image(req)
+        if base is None:
+            return self._json({
+                "ok": False,
+                "msg": "缺少底图：先调 /api/seg 拿 image_id，或直接传 base(base64)"}, 400)
+        groups = self._groups(req, base.size)
+        if not groups:
+            return self._json({"ok": False, "msg": "masks 为空：至少给一组选区"}, 400)
+
+        # _groups 的白名单不含 pattern/pattern_spec，按组下标补回（含材质回退）
+        gs = pattern_bridge.merge_raw_group_fields(groups, req.get("groups") or [])
+        eg = pattern_bridge.engine_groups_from_request(gs, base.size)
+        if not eg:
+            return self._json({
+                "ok": False,
+                "msg": "选区无法栅格化：mask 与 polys 均为空，或缺少图案"}, 400)
+
+        try:
+            max_side = int(req.get("preview_max_side") or 960)
+        except Exception:                                      # noqa: BLE001
+            max_side = 960
+        try:
+            out = pattern_render.render_pattern_regions(
+                base_img=base, groups=eg, max_side=max_side, use_cache=True)
+        except Exception as e:                                 # noqa: BLE001
+            sys.stderr.write(f"  pattern_preview 失败: {type(e).__name__}: {e}\n")
+            return self._json({"ok": False,
+                               "msg": f"图案预览失败: {type(e).__name__}: {e}"}, 500)
+
+        ms = int(round((time.time() - t0) * 1000))
+        sys.stderr.write(
+            f"  [图案预览] {len(eg)} 组，{out.width}×{out.height}，{ms}ms\n")
+        return self._json({
+            "ok": True,
+            "image": self._b64png(out),
+            "width": out.width, "height": out.height,
+            "groups": len(eg), "ms": ms,
+        })
+
     # ---------------- 本地材质渲染 ----------------
     def api_render(self, raw: bytes):
         t0 = time.time()
@@ -5804,6 +6691,24 @@ class Handler(BaseHTTPRequestHandler):
                 "  [严格分区] color/pattern_mode 请求未带 weight_direct，强制走直传链路"
                 "（面料合成/PBR/两阶段一律不参与）\n")
             req["weight_direct"] = True
+
+        # 多组串行（2026-12-04）：一次把多组不同材质塞给模型会串味。
+        # f04 实测（2 组 2 材质：橙红荔枝纹皮革 + 黑色网布），同一份完整提示词下：
+        #   一次两组 → 皮革组铺料 81.6%、网布组 40.8%，两组都命中「画错色」，
+        #              皮革纹理退化成规则蜂窝、网布深色渗进皮革；
+        #   拆成单组 → 同素材 f06 单组铺料 96.8%，纹理自然、边界干净。
+        # 差别只在「一次喂几组」，所以按组拆开、串行生成，前一组结果作为后一组底图。
+        # 每组只保留自己选区内（含过渡环）的像素，其余回贴原始底图，
+        # 避免上一轮模型对选区外的改动累积到下一轮。serial_groups=false 回到一次多组。
+        if (len(groups) > 1 and not req.get("_serial_sub")
+                and req.get("serial_groups", True) is not False):
+            raw_groups = req.get("groups") or []
+            if len(raw_groups) == len(groups):
+                return self._generate_serial(base, req, raw_groups, groups, t0)
+            sys.stderr.write(
+                f"  [分组串行] 原始组数 {len(raw_groups)} 与有效组数 {len(groups)} 不一致，"
+                f"退回一次多组\n")
+
         if req.get("weight_direct") and not req.get("direct"):
             return self._generate_weight_direct(base, groups, req, t0)
 
@@ -6003,6 +6908,118 @@ class Handler(BaseHTTPRequestHandler):
             "expand": expand_meta,
         })
 
+    @staticmethod
+    def _img_dataurl(im: Image.Image, quality: int = 95) -> str:
+        """PIL → dataURL（JPEG，避免 PNG 的 5MB 级 base64 在回环调用里反复搬运）。"""
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "JPEG", quality=quality)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    @staticmethod
+    def _keep_outside(new: Image.Image, base: Image.Image, mask) -> Image.Image:
+        """只保留 mask 内的结果，mask 外回贴 base —— 串行时拦住误差累积。"""
+        if mask is None:
+            return new
+        if new.size != base.size:
+            new = new.resize(base.size, Image.LANCZOS)
+        m = np.asarray(mask).astype(bool)
+        if m.shape != (base.size[1], base.size[0]):
+            return new
+        a = np.asarray(new.convert("RGB")).copy()
+        b = np.asarray(base.convert("RGB"))
+        a[~m] = b[~m]
+        return Image.fromarray(a)
+
+    def _generate_serial(self, base: Image.Image, req: dict, raw_groups: list,
+                         groups: list, t0: float):
+        """按组串行生成：每组单独一次请求，前一组结果作后一组底图。
+
+        走本机 HTTP 自调用（服务是 ThreadingHTTPServer，不会死锁），
+        这样每组都完整复用现成的直传链路：单组提示词、单组施工单、单组兜底判定。
+        """
+        port = self.server.server_address[1]
+        url = f"http://127.0.0.1:{port}/api/generate"
+        cur = base
+        steps = []
+        last_ok = None
+        fails = 0
+        for i, rg in enumerate(raw_groups):
+            name = rg.get("name") or f"group{i + 1}"
+            sub = {k: v for k, v in req.items()
+                   if k not in ("base", "image_id", "groups", "masks", "fabric")}
+            sub["groups"] = [rg]
+            sub["base"] = self._img_dataurl(cur)
+            sub["_serial_sub"] = True
+            sub["serial_groups"] = False
+            sys.stderr.write(f"  [分组串行] 第 {i + 1}/{len(raw_groups)} 组：{name}\n")
+            t1 = time.time()
+            try:
+                rq = urllib.request.Request(
+                    url, data=json.dumps(sub, ensure_ascii=False).encode("utf-8"),
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(rq, timeout=GEN_BUDGET + 240) as r:
+                    d = json.loads(r.read().decode("utf-8"))
+            except Exception as e:                             # noqa: BLE001
+                fails += 1
+                sys.stderr.write(
+                    f"  [分组串行] 第 {i + 1} 组异常：{type(e).__name__}: {e}\n")
+                steps.append({"group": i, "name": name, "ok": False,
+                              "error": f"{type(e).__name__}: {e}"})
+                continue
+            if not d.get("ok"):
+                fails += 1
+                sys.stderr.write(
+                    f"  [分组串行] 第 {i + 1} 组失败：{d.get('msg')}\n")
+                steps.append({"group": i, "name": name, "ok": False,
+                              "error": str(d.get("msg"))})
+                continue
+            im = self._decode_image(d.get("image") or "")
+            if im is None:
+                fails += 1
+                steps.append({"group": i, "name": name, "ok": False,
+                              "error": "返回图解码失败"})
+                continue
+            # 只采纳本组选区，其余回贴 —— 下一组的底图因此等于「原图 + 已完成的组」。
+            # 基准必须是当前累积底图 cur，不能用原始 base：用 base 会把前面各组
+            # 已完成的成果一起抹掉（首次实现踩过，第 1 组铺料从 81.6% 掉到 12.6%）。
+            gm = (groups[i].get("mask") if i < len(groups) else None)
+            cur = self._keep_outside(im, cur, gm)
+            last_ok = d
+            step = {"group": i, "name": name, "ok": True,
+                    "wall_s": round(time.time() - t1, 1),
+                    "uncovered_rate": (d.get("gen") or {}).get("uncovered_rate"),
+                    "uncovered_tries": (d.get("gen") or {}).get("uncovered_tries")}
+            steps.append(step)
+            sys.stderr.write(
+                f"  [分组串行] 第 {i + 1} 组完成 {step['wall_s']}s"
+                f"（漏画 {step['uncovered_rate']}）\n")
+
+        ok_n = sum(1 for s in steps if s.get("ok"))
+        log_gen_request("SERIAL_DONE", t0, {
+            "groups": len(raw_groups), "ok": ok_n, "fails": fails,
+            "wall_s": round(time.time() - t0, 1)})
+        if last_ok is None:
+            return self._json({
+                "ok": False, "code": 9010,
+                "msg": f"分组串行全部失败（{fails}/{len(raw_groups)} 组）",
+                "serial": steps,
+            }, 502)
+        out = dict(last_ok)
+        # 成品必须是「各组累积合成」的 cur，不能回传最后一组的原始响应——
+        # 那只是「最后一组 + 原始底图」，会把前面各组的结果丢掉。
+        out["image"] = self._b64png(cur)
+        # 串行没有「单一的 AI 原图」，image_raw 也回传累积结果，
+        # 否则前端拿到的对比图会缺掉前面各组。
+        out["image_raw"] = self._b64png(cur)
+        out["ms"] = round((time.time() - t0) * 1000)
+        out["serial"] = steps
+        out["serial_mode"] = True
+        out["groups_total"] = len(raw_groups)
+        out["groups_ok"] = ok_n
+        if fails:
+            out["serial_warning"] = f"{fails} 组失败，成品只含成功的 {ok_n} 组"
+        return self._json(out)
+
     def _generate_weight_direct(self, base: Image.Image, groups: list,
                                 req: dict, t0: float):
         """
@@ -6010,7 +7027,9 @@ class Handler(BaseHTTPRequestHandler):
 
         送给模型的图片全部是原样：
           1) 用户上传的鞋图（缓存里的原图，一个像素不动）
-          2) 可选：前端按数值实时渲染好的选区预览图（视觉锚点，后端不重绘）
+          2) 视觉锚点：面料/色系页用前端按数值渲染的选区预览；
+             图案页改由服务端确定性渲染（_pattern_anchor_image）——
+             同一套 scale/rot 语义，且图案天然带原图光影，锚点更接近成片
           3) 用户选的面料小样（dataURL 解出来，一个像素不动）
           4) 用户选区生成的黑白 mask（白=可换、黑=冻结）
 
@@ -6063,11 +7082,15 @@ class Handler(BaseHTTPRequestHandler):
         # 废弃旧做法：一张合并 mask + 一张彩色 REGION ID MAP + N 张面料分开列。
         # 多组时模型要在十几张图里自己猜「哪块归哪块布」，必然串味 / 透底 / 漏组。
         images = [base.copy()]          # Figure 1：未换面料的原图，几何与光影母版
+        # 图案页的锚点优先由服务端确定性渲染（见下方 _pattern_anchor_image），
+        # 这里解出来的前端预览只作兜底：引擎不可用/选区为空时才用它。
+        # 前端已不再为图案页上传 preview（省掉 8.2MB 请求体），老客户端仍兼容。
         try:
             pv = (self._decode_image(req.get("preview") or "")
                   if req.get("preview") else None)
         except Exception:
             pv = None
+        _pv_src = "前端预览" if pv is not None else "无"
         if pv is not None and pv.size != (W, H):
             try:
                 pv = pv.resize((W, H), Image.LANCZOS)
@@ -6082,6 +7105,14 @@ class Handler(BaseHTTPRequestHandler):
         else:
             radius = max(REGION_EXPAND_MIN,
                          min(REGION_EXPAND_MAX, round(min(W, H) * REGION_EXPAND_RATIO)))
+        # W1 color_tight_ring：色系外扩环 12~28px → G2 推荐 4~8px；
+        # W2 fabric_tight_ring：面料外扩环 → G2 推荐 2~3px；
+        # 前端显式 expand_radius 仍优先（它是最上层意图），不覆盖。
+        if req.get("expand_radius") is None:
+            if color_mode and _w1(req, "color_tight_ring"):
+                radius = mask_ops.ring_width_for(base.size, mode="color")
+            elif not color_mode and not pattern_mode and _w1(req, "fabric_tight_ring"):
+                radius = mask_ops.ring_width_for(base.size, mode="fabric")
         # 前端可显式覆盖缓冲圈宽度（0=关闭扩边）
         try:
             if req.get("expand_radius") is not None:
@@ -6109,7 +7140,8 @@ class Handler(BaseHTTPRequestHandler):
                         _rad = int(max(10, min(110, round(min(W, H) * 0.045))))
                 groups, refine_meta = _structure_align(
                     self._image_bytes(base), base, groups,
-                    mode=_mode, radius_px=_rad, skip_edited=True)
+                    mode=_mode, radius_px=_rad, skip_edited=True,
+                    snap_unrecognized=(color_mode and _w1(req, "snap_unrecognized")))
                 if refine_meta.get("enabled"):
                     _cut = refine_meta.get("clipped_px") or 0
                     _sk = refine_meta.get("skipped_edited") or 0
@@ -6123,12 +7155,72 @@ class Handler(BaseHTTPRequestHandler):
                     f"  [选区对位] 失败（按原选区继续）: {type(e).__name__}: {e}\n")
 
         raw_masks = [_group_mask(base, g)[0] for g in groups]
+
+        # W1 color_tight_ring：多选区统一切缝（相邻组外扩环互斥归属，消除串色）
+        # + 保护区挖洞（鞋带/包边不属于本组时物理挖掉，不靠 prompt 否定句）。
+        # 关闭开关时 raw_masks 原样保留，零副作用。
+        w1_ring_meta = {"enabled": False}
+        _ring_on = ((color_mode and _w1(req, "color_tight_ring")) or
+                    (not color_mode and not pattern_mode and _w1(req, "fabric_tight_ring")))
+        if _ring_on:
+            try:
+                _fabric_mode = not color_mode and not pattern_mode
+                valid_idx = [i for i, m in enumerate(raw_masks)
+                             if m is not None and m.any()]
+                if len(valid_idx) >= 2:
+                    base_rgb = np.asarray(base.convert("RGB"))
+                    subs = [raw_masks[i] for i in valid_idx]
+                    parts = mask_ops.partition_adjacent_masks(
+                        subs, base_rgb, expand_px=int(radius))
+                    for k, i in enumerate(valid_idx):
+                        raw_masks[i] = parts[k]
+                    w1_ring_meta = {"enabled": True, "partitioned": len(valid_idx)}
+                # 保护区：lace|trim 只属于它自己那类组，其它组挖掉。
+                # 色系：用 _color_cls 判断本组是否就是 lace/trim；面料：没有色系分类，
+                # 直接挖掉所有组的 lace/trim 保护带（面料不该盖住鞋带/包边），
+                # 除非组名显式声明自己就是 lace/trim。
+                mats = structure_expand.fetch_material_masks(
+                    self._image_bytes(base), base.size) if structure_expand else None
+                if mats:
+                    protect = np.zeros((base.height, base.width), bool)
+                    for key in ("lace", "trim"):
+                        pm = mats.get(key)
+                        if pm is not None:
+                            protect |= np.asarray(pm).astype(bool)
+                    if protect.any():
+                        carved = 0
+                        for gi, g in enumerate(groups):
+                            gm = raw_masks[gi]
+                            if gm is None or not gm.any():
+                                continue
+                            if _fabric_mode:
+                                gname = str(g.get("name") or "").lower()
+                                if any(k in gname for k in ("lace", "鞋带", "trim", "包边")):
+                                    continue
+                            else:
+                                cls = g.get("_color_cls")
+                                _c = cls[0] if cls else _color_class_of_group(
+                                    dict(g, mask=gm), base)[0]
+                                if str(_c).lower() in ("lace", "trim"):
+                                    continue
+                            cut = mask_ops.carve_protected(gm, protect, grow=2)
+                            raw_masks[gi] = np.asarray(cut) > 127
+                            carved += 1
+                        w1_ring_meta["carved_groups"] = carved
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(
+                    f"  [W2切缝/保护] 失败，沿用原选区: {type(e).__name__}: {e}\n")
+
         # 背景护栏：用户选区可能越过鞋轮廓吃到背景，缓冲圈又会把这块送进 AI，
         # 模型就在鞋舌上方等空白处贴出悬浮布片。先把选区裁进整鞋剪影。
         fg = _shoe_foreground_mask(base, self._image_bytes(base))
         if fg is not None:
             before = [int(m.sum()) if m is not None else 0 for m in raw_masks]
-            clipped = [m & fg if m is not None else None for m in raw_masks]
+            clipped = [
+                m if (m is not None and gi < len(groups)
+                      and groups[gi].get("_unrecognized_region")) else (m & fg if m is not None else None)
+                for gi, m in enumerate(raw_masks)
+            ]
             after = [int(m.sum()) if m is not None else 0 for m in clipped]
             # 护栏自检：本来有有效选区（≥8px）却被裁空/裁掉大半，说明剪影判错
             # （白鞋白底、透明 PNG、鞋贴边等）。此时宁可放弃剪影，也不能让用户
@@ -6149,6 +7241,15 @@ class Handler(BaseHTTPRequestHandler):
                               for m in expanded_masks]
             if expanded_total is not None:
                 expanded_total = expanded_total & fg
+
+        # ---- 图案替换：用确定性渲染覆盖锚点 ----
+        # 放在选区对位/扩边之后：mask 已定稿，bbox 不再变，图案落点才不会漂。
+        # 只换 pv 这一张图，其余链路（逐组锚点、扩圈渐隐、施工单、Figure 编号、
+        # 冻结贴回、织纹保真）一个字节都不动 —— 这是接手成本最低的切口。
+        if pattern_mode:
+            _pv_srv = _pattern_anchor_image(base, groups, req)
+            if _pv_srv is not None:
+                pv, _pv_src = _pv_srv, "服务端渲染"
 
         fig_lines = []
         fig_map = []          # 第 i 组面料小样的 Figure 编号
@@ -6189,19 +7290,54 @@ class Handler(BaseHTTPRequestHandler):
                     dict(g, mask=gm), base)
                 images.append(_color_anchor_with_ring(
                     base, pv, gm, egm, fab, radius,
-                    preset=c_preset, name=nm, c1=c1_strength))
+                    preset=c_preset, name=nm, c1=c1_strength,
+                    color_spec=g.get("color_spec"),
+                    color_pca_gradient=_w1(req, "color_pca_gradient")))
                 # 结果挂到组对象上：valid_groups 可能少掉几组，用下标会错位
                 g["_color_cls"] = (c_cls, c_sub, c_src, c_preset)
                 g["_color_gm"] = gm
             else:
                 # 面料页锚点也带扩圈渐隐（与颜色页一致）：边界过渡由锚点直接
                 # 示范给模型，scale 也靠这张已铺好纹理的预览图被照抄。
-                images.append(_per_group_anchor(base, pv, gm, egm, int(radius)))
+                _anchor = _per_group_anchor(base, pv, gm, egm, int(radius))
+                # W2 fabric_bake_relief：把该面料 AO/height 预烘焙进锚点 L 通道。
+                # 不改 render_replace 的中值抹平行为；仅在锚点上做，且有贴图才做。
+                if _w1(req, "fabric_bake_relief"):
+                    _anchor = _w2_bake_anchor(
+                        _anchor, gm, g.get("pbr_pack") or "",
+                        g.get("name") or "", g.get("mat_category") or "",
+                        g.get("mat_type") or "")
+                # W2 实验项（默认关）：原点十字标记 / 曲率引导图，供 prompt 追加。
+                if target_preview is not None and _w1(req, "fabric_anchor", default=False):
+                    try:
+                        _anchor = target_preview.stamp_anchor(_anchor, gm, size=14)
+                    except Exception as e:                    # noqa: BLE001
+                        sys.stderr.write(f"  [W2锚点十字] 失败: {type(e).__name__}: {e}\n")
+                if target_preview is not None and _w1(req, "fabric_curv_guide", default=False):
+                    try:
+                        _pfield = g.get("_pfield") or g.get("pfield")
+                        if isinstance(_pfield, dict):
+                            # 合并进锚点亮度，而不是追加新 Figure（会打乱后续编号）
+                            _cg = np.asarray(target_preview.curvature_guide(_pfield, gm).convert("L"))
+                            _aa = np.asarray(_anchor.convert("RGB"), dtype=np.float32)
+                            _w = (_cg > 127)[..., None]
+                            _aa = np.where(_w, np.clip(_aa * 0.85, 0, 255), _aa)
+                            _anchor = Image.fromarray(np.uint8(_aa), "RGB")
+                    except Exception as e:                    # noqa: BLE001
+                        sys.stderr.write(f"  [W2曲率引导] 失败，跳过: {type(e).__name__}: {e}\n")
+                images.append(_anchor)
             afig = len(images)
             images.append(fab.copy())
             sfig = len(images)
             # MASK 用扩后一圈的版本：让 AI 连边界外一圈一起重绘，消除硬切。
-            images.append(_single_group_mask(W, H, egm))
+            # W1 two_tier_mask：色系送图用 {0,96,255} 双层掩膜（内核 255 / 过渡环 96），
+            # 让模型把环当作渐隐区而非「必须换」的白色；关闭开关时原样 0/255。
+            if color_mode and _w1(req, "color_tight_ring"):
+                images.append(mask_ops.two_tier_mask(egm, ring_px=int(radius)))
+            elif not color_mode and not pattern_mode and _w1(req, "fabric_tight_ring"):
+                images.append(mask_ops.two_tier_mask(egm, ring_px=int(radius)))
+            else:
+                images.append(_single_group_mask(W, H, egm))
             mfig = len(images)
             # 色系：再送一张「这块选区原本是什么材质」的原像素裁片。
             # 它是 AI 判材质的唯一依据 —— 不使用部件名，也不使用本地启发式的标签。
@@ -6214,14 +7350,19 @@ class Handler(BaseHTTPRequestHandler):
             aofig = 0
             # AO 是面料 PBR 的凹凸通道，只属于面料填充；色系组即使被误塞了
             # pbr_pack 也不能混进来（提示词里根本没给这张图留位置）。
-            ao_im = None if color_mode else _pack_ao_image(g.get("pbr_pack") or "")
+            # 2026-12-04：AO / RELIEF 是高对比黑白图，模型很容易把它当「图案」照抄，
+            # 把随机荔枝纹画成规则网格（f04 实测）。send_ao_relief=false 时只送
+            # swatch + mask，纹理形态完全由 swatch 决定。
+            _send_ar = req.get("send_ao_relief", True) is not False
+            ao_im = (None if (color_mode or not _send_ar)
+                     else _pack_ao_image(g.get("pbr_pack") or ""))
             if ao_im is not None:
                 images.append(ao_im)
                 aofig = len(images)
             # 高度 + 法线：织纹叠层 / 荔枝纹裂纹 / 编织的真实凹凸依据。
             # 同样严格只属于面料填充，色系组不送。
             rlfig = 0
-            if not color_mode:
+            if not color_mode and _send_ar:
                 rl_im = _pack_relief_image(g.get("pbr_pack") or "")
                 if rl_im is not None:
                     images.append(rl_im)
@@ -6236,13 +7377,10 @@ class Handler(BaseHTTPRequestHandler):
             if color_mode:
                 # 逐组只用一行点名三张图：每张图怎么用已经在主提示词 [HOW TO EXECUTE]
                 # 里写死，这里重复四遍会把提示词顶到 1.2 万字符（>8000 模型开始画两只鞋）。
-                tgt = (f"TARGET F{afig} = colour placement intent only (read WHERE, never copy "
-                       f"its pixels)") if pv is not None else (
-                       f"F{afig} = original with \"{nm}\" marked (geometry only)")
+                tgt = f"TARGET F{afig}" if pv is not None else f"F{afig}=marked original"
                 fig_lines.append(
-                    f"REGION {i + 1}/{len(groups)} \"{nm}\": {tgt} | COLOUR CARD F{sfig} = this "
-                    f"region's colour only | MASK F{mfig} = white recolour, black frozen | "
-                    f"MATERIAL F{mrfig} = this selection's original surface")
+                    f"REGION {i + 1}/{len(groups)} \"{nm}\": {tgt} | CARD F{sfig} | "
+                    f"MASK F{mfig} (white=recolour) | MATERIAL F{mrfig}")
             elif pattern_mode:
                 tgt = (
                     f"Figure {afig} = TARGET for \"{nm}\": ONLY the WHITE part of Figure {mfig} "
@@ -6263,40 +7401,45 @@ class Handler(BaseHTTPRequestHandler):
                     "BLACK = freeze pixel-for-pixel. Do NOT use another region's pattern here."
                 )
             else:
-                tgt = (
-                    f"Figure {afig} = TARGET for \"{nm}\": ONLY the WHITE part of Figure {mfig} "
-                    "is the target — that area already shows the correct fabric, motif count, "
-                    "angle and brightness. Everything else in this figure is unchanged original "
-                    "and must be ignored."
-                ) if pv is not None else (
-                    f"Figure {afig} = ORIGINAL SHOE with \"{nm}\"'s selected area marked for "
-                    "reference only; use Figure 1 for geometry."
-                )
-                aux_line = ""
+                # W2：面料 fig_line 压成一行。AO/RELIEF 的用法已在主模板 [RULE]
+                # 统一说明，逐组重复会把 2 组 prompt 顶到 16385 字符。
+                tgt = f"TARGET F{afig}" if pv is not None else f"F{afig}=marked original"
+                aux = ""
                 if aofig:
-                    aux_line += (
-                        f"\n  Figure {aofig} = AO of swatch Figure {sfig}: GREY depth reference, "
-                        "dark = recessed weave / dense nap. Shading guidance ONLY — never copy "
-                        "its grey into colour and never treat it as a mask."
-                    )
+                    aux += f" AO F{aofig}"
                 if rlfig:
-                    aux_line += (
-                        f"\n  Figure {rlfig} = RELIEF of swatch Figure {sfig}: LEFT height "
-                        "(brighter = higher), RIGHT normal (surface facing). Build the fabric's "
-                        "real bump direction and let the panel follow that thickness. "
-                        "SURFACE GUIDANCE ONLY — not colour, not a mask."
-                    )
+                    aux += f" RELIEF F{rlfig}"
                 fig_lines.append(
-                    f"REGION {i + 1} of {len(groups)} — \"{nm}\":\n"
-                    f"  {tgt}\n"
-                    f"  Figure {sfig} = the ONLY swatch allowed inside this region's white area.\n"
-                    f"  Figure {mfig} = this region's MASK. WHITE = replace it with Figure {sfig} "
-                    "at 100% opacity; BLACK = freeze pixel-for-pixel. "
-                    "Do NOT use another region's swatch here." + aux_line
-                )
+                    f"REGION {i + 1}/{len(groups)} \"{nm}\": {tgt} | SWATCH F{sfig} | "
+                    f"MASK F{mfig} (white=fabric){aux}")
         if not valid_groups:
             return self._json({"ok": False, "msg": "没有有效选区，无法直传生图"}, 400)
         groups = valid_groups
+
+        # W2 fabric_union（实验，默认关）：检测「可合并的同料组」——mat 相同、
+        # scale/rot 接近、相位差 < 半周期且共享边界无 protect。仅诊断记录，
+        # 真合并会重排 Figure 编号，属高风险重构，留待端到端阶段按需启用。
+        fabric_union_meta = {"enabled": False, "candidates": []}
+        if _w1(req, "fabric_union", default=False) and not color_mode and len(groups) >= 2:
+            try:
+                fabric_union_meta["enabled"] = True
+                for a in range(len(groups)):
+                    for b in range(a + 1, len(groups)):
+                        ga, gb = groups[a], groups[b]
+                        if (ga.get("mat") or ga.get("pbr_pack")) != \
+                           (gb.get("mat") or gb.get("pbr_pack")):
+                            continue
+                        if abs(_numv(ga, "scale", 1.0) - _numv(gb, "scale", 1.0)) > 0.05:
+                            continue
+                        if abs(_numv(ga, "rot", 0.0) - _numv(gb, "rot", 0.0)) > 3.0:
+                            continue
+                        fabric_union_meta["candidates"].append([a, b])
+            except Exception as e:                            # noqa: BLE001
+                fabric_union_meta["error"] = f"{type(e).__name__}: {e}"
+
+        # 意图写法标志：先在分支外初始化为 False，保证 color/pattern 分支也能读到
+        # （后处理段的 _intent_skip_post 会无条件引用它）。只有面料分支才可能置 True。
+        _intent = False
 
         # 硬施工单：图 1 是没换面料的原图，所有数值必须由模型主动施加。
         # 不再复用两阶段的 CONTROL LOCK（那句 "already baked into Figure 1" 会
@@ -6305,7 +7448,10 @@ class Handler(BaseHTTPRequestHandler):
             hard_lock = _color_build_order(
                 base, groups, fig_map, mask_map=mask_map, anchor_map=anchor_map,
                 matref_map=matref_map)
-            prompt = COLOR_DIRECT_PROMPT.replace(
+            _color_tpl = (COLOR_DIRECT_PROMPT_COMPACT
+                          if str(req.get("prompt_style") or "").lower() == "compact"
+                          else COLOR_DIRECT_PROMPT)
+            prompt = _color_tpl.replace(
                 "{group_figures}", "\n".join(fig_lines)
             ).replace("{hard_lock}", hard_lock
             ).replace("{n_regions}", str(len(groups)))
@@ -6320,25 +7466,111 @@ class Handler(BaseHTTPRequestHandler):
             # 图案是印花，不按「目标面料」做材质物理重绘
             material_block = ""
         else:
+            # 2026-12-07 意图写法开关（默认关，保持旧行为）：
+            # req["intent_prompt"]=true 时改用 Lovart 基准的提示词结构 —— 部件名锚缝线、
+            # 两图职责分离、颗粒曲率函数、主动空间关系、锁定区篇幅配平、施工单不带颗粒数字。
+            # Via Marte 基准鞋 A/B 实测意图写法完胜（见 reports/lovart_intent_ab/），
+            # 但尚未在全部样本/多组场景回归，故先不转默认。
+            _intent = req.get("intent_prompt") is True or (
+                str(req.get("prompt_style") or "").lower() == "intent")
             hard_lock = _weight_direct_lock_block(
                 base, groups, fig_map, mask_map=mask_map, anchor_map=anchor_map,
-                ao_map=ao_map, relief_map=relief_map)
-            prompt = WEIGHT_DIRECT_PROMPT.replace(
+                ao_map=ao_map, relief_map=relief_map, intent_mode=_intent)
+            _fabric_tpl = (WEIGHT_DIRECT_PROMPT_INTENT if _intent else
+                           WEIGHT_DIRECT_PROMPT_COMPACT
+                           if str(req.get("prompt_style") or "").lower() == "compact"
+                           else WEIGHT_DIRECT_PROMPT)
+            prompt = _fabric_tpl.replace(
                 "{group_figures}", "\n".join(fig_lines)
             ).replace("{hard_lock}", hard_lock
             ).replace("{n_regions}", str(len(groups)))
             material_block = _material_block(base, groups, self._image_bytes(base))
+            # W2：面料 prompt 总预算 <=2500。材质物理段是最后追加、最长的一段，
+            # 按剩余预算截断到句末（不切半句）；预算内则原样保留，保证信息完整。
+            # 2026-12-04 回退：预算默认 9000（而非 2500）。旧版实测 6879 字的完整
+            # 施工单能正常出图，硬套 2500 会把材质物理段整段丢掉（room 为负直接置空），
+            # 而那恰是面料最关键的「怎么算光影」信息。
+            # 恢复完整模板后单组约 8366 字（模板 5824 + 组图说明 ~500 + 施工单 204
+            # + 材质物理 1836），仍在一只鞋的正常出图区间；9000 是给多组留的余量，
+            # 超过时只截材质段、绝不丢模板。需要别的上限时显式传 fabric_prompt_budget=N。
+            try:
+                budget = int(req.get("fabric_prompt_budget", 9000) or 0)
+            except (TypeError, ValueError):
+                budget = 9000
+            if budget > 0 and material_block and len(prompt) + 2 + len(material_block) > budget:
+                room = budget - len(prompt) - 2
+                if room > 80:
+                    cut = material_block[:room]
+                    # 回退到最后一个句号 / 换行，避免半个单词
+                    pivot = max(cut.rfind(". "), cut.rfind("\n"))
+                    material_block = cut[:pivot + 1] if pivot > 40 else cut
+                else:
+                    material_block = ""
             if material_block:
                 prompt += "\n\n" + material_block
+        # W1 color_prompt_budget：默认不裁剪（0）。旧版 6741 字的施工单质量最好，
+        # 2500 上限属于「为分批而设的假设」，单批单区直接套用反而砍掉物理约束。
+        # 需要限长时显式传 color_prompt_budget=N。
+        if color_mode:
+            try:
+                _color_prompt_budget = int(req.get("color_prompt_budget", 0) or 0)
+            except (TypeError, ValueError):
+                _color_prompt_budget = 0
+            if _color_prompt_budget > 0:
+                prompt = _w1_trim_color_prompt(prompt, _color_prompt_budget)
+
+        # W1 color_batch：分批计划 + 12 张图守门。淘汰前重排 Figure 编号成本高，
+        # 这里只在确实超 12 张时丢弃「末尾追加的可选参考图」（它们不改变前面编号），
+        # 保证 target/card/mask 三件套与已生成的 fig_lines 引用完全不动。
+        w1_batch_info = {"enabled": False}
+        _do_color_batch = color_mode and _w1(req, "color_batch")
+        _do_fabric_batch = (not color_mode and not pattern_mode
+                            and _w1(req, "fabric_batch"))
+        if _do_color_batch or _do_fabric_batch:
+            if _do_color_batch:
+                _batch_masks = [np.asarray(g.get("_color_gm"))
+                                if g.get("_color_gm") is not None
+                                else np.asarray(_group_mask(base, g)[0]) for g in groups]
+            else:
+                _batch_masks = [np.asarray(_group_mask(base, g)[0]) for g in groups]
+            w1_batch_info = _w1_batch_plan(
+                _batch_masks, images, prompt, matref_map, ao_map, relief_map, True)
+            # batch_serial：按 sorted_by_depth 升序串行（记录顺序供端到端）
+            if _do_fabric_batch and req.get("batch_serial"):
+                try:
+                    w1_batch_info["depth_order"] = batch_planner.sorted_by_depth(
+                        [{"mask": m} for m in _batch_masks])
+                except Exception as e:                        # noqa: BLE001
+                    w1_batch_info["depth_error"] = f"{type(e).__name__}: {e}"
+            drop = set(range(len(images))) - set(w1_batch_info["keep_figures"])
+            if drop:
+                keep = sorted(w1_batch_info["keep_figures"])
+                remap = {old: new for new, old in enumerate(keep)}
+                images = [images[i] for i in keep]
+                # prompt / hard_lock 里的 F<old> / Figure <old> 同步重映射
+                def _remap_figs(text: str) -> str:
+                    return re.sub(
+                        r"\b(Figure |F)(\d+)\b",
+                        lambda m: m.group(1) + str(remap.get(int(m.group(2)),
+                                                           int(m.group(2)))), text)
+                prompt = _remap_figs(prompt)
+                sys.stderr.write(
+                    f"  [{'W1' if _do_color_batch else 'W2'}分批] "
+                    f"{w1_batch_info.get('batches')} 批；"
+                    f"图 {w1_batch_info['n_images_in']}→{len(images)}（淘汰可选参考图 "
+                    f"{w1_batch_info['trimmed']} 张）\n")
+
         if extra:
             prompt += "\n\n[EXTRA USER INTENT]\n" + extra
+            if color_mode:
+                prompt = _w1_trim_color_prompt(prompt, _color_prompt_budget)
         n_ao = sum(1 for x in ao_map if x)
         n_relief = sum(1 for x in relief_map if x)
         n_matref = sum(1 for x in matref_map if x)
         sys.stderr.write(
             f"  [{'色系直传' if color_mode else ('图案直传' if pattern_mode else '权重直传')}] 原图 {W}×{H} + {len(groups)} 组逐组配对"
             f"（共 {len(images) - 1} 张参考图"
-            f"{'，含前端目标锚点' if pv is not None else '，无前端锚点'}"
+            f"{'，含' + _pv_src + '目标锚点' if pv is not None else '，无目标锚点'}"
             f"{f'，含 {n_matref} 张选区材质参考（AI 自判）' if n_matref else ''}"
             f"{f'，含 {n_ao} 张面料 AO 参考' if n_ao else '，无 AO 参考'}"
             f"{f'，含 {n_relief} 张高度/法线凹凸参考' if n_relief else ''}），"
@@ -6348,22 +7580,125 @@ class Handler(BaseHTTPRequestHandler):
 
         size_is_native = {"1k": "1K", "2k": "2K", "4k": "4K"}
         is_native = cfg.get("provider") in ("narwhal", "local")
+
+        # ---- 漏画重试（retry_on_uncovered，默认开）----
+        # 拿到 AI 原片先量「选区内有多少像素没动」；超标就重发一次。
+        # 内网端点零成本，只多花 ~50 秒；不重发的话下游只能平铺补齐，
+        # 成片看着"成功"，其实那块材质是本地涂的。
+        _retry_on = req.get("retry_on_uncovered", True) is not False
+        _retry_thr = float(req.get("retry_uncovered_thr", 0.20))
+        _paint_thr = float(req.get("retry_unpainted_thr", UNPAINTED_THR))
+        _retry_max = max(0, int(req.get("retry_uncovered_max", 2)))
+        _retry_secs = float(req.get("retry_uncovered_budget", 150.0))
+        _u_mask = None
+        _u_tgt = None
+        _u_expect = 999.0
+        if _retry_on and groups:
+            try:
+                _u_mask = np.zeros((base.size[1], base.size[0]), dtype=bool)
+                _u_expect = 0.0
+                for _g in groups:
+                    _gm = _g.get("_color_gm")
+                    if _gm is None:
+                        _gm, _a, _bb = _group_mask(base, _g)
+                    if _gm is None:
+                        continue
+                    _gm = np.asarray(_gm, dtype=bool)
+                    _u_mask = _u_mask | _gm
+                    _tgt = None
+                    _hex = _g.get("color") or ""
+                    if not _hex and isinstance(_g.get("color_spec"), dict):
+                        _stops = _g["color_spec"].get("stops") or []
+                        _hex = (_stops[0].get("px") or "") if _stops else ""
+                    if _hex:
+                        try:
+                            _tgt = np.array(
+                                [int(str(_hex).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)],
+                                dtype=np.float32)
+                        except Exception:                  # noqa: BLE001
+                            _tgt = None
+                    elif _g.get("fabric"):
+                        _sw = Handler._decode_image(_g.get("fabric") or "")
+                        if _sw is not None:
+                            _tgt = _median_rgb(_sw)
+                    if _tgt is not None:
+                        _ex = expects_color_change(base, _gm, _tgt)
+                        # 记下「色差最大」那组的目标色，作为铺料判定的参照
+                        if _ex >= _u_expect or _u_tgt is None:
+                            _u_expect, _u_tgt = _ex, _tgt
+                if not _u_mask.any() or _u_expect < UNCOVERED_EXPECT_MIN:
+                    _retry_on = False
+                    if _u_expect < UNCOVERED_EXPECT_MIN:
+                        sys.stderr.write(
+                            f"  [漏画重试] 目标色与底图差 {_u_expect:.0f} < "
+                            f"{UNCOVERED_EXPECT_MIN:.0f}（本来就该保持原样），不重试\n")
+            except Exception as _e:                            # noqa: BLE001
+                _retry_on = False
+                sys.stderr.write(f"  [漏画重试] 初始化跳过: {type(_e).__name__}: {_e}\n")
+
+        _retry_log = []
+        _miss_log = []
+        _miss = None
+        _t_gen = time.time()
         try:
-            out, info = gen_api.generate(
-                images, prompt, cfg, model=model, timeout=timeout,
-                image_size=(size_is_native.get(quality) if is_native else None),
-                total_timeout=GEN_BUDGET,
-                aspect_ratio=aspect_for_size(base.size),
-            )
-            # 上游只给标准画幅，居中裁回上传图比例：不拉伸，选区才不会整体错位
-            out = fit_output_to_aspect(out, base.size)
-            # 坐标系归一：后面「区域冻结 / 织纹保真 / 结构关系」全部按原图坐标
-            # 光栅化选区，成品尺寸必须先对齐原图，否则区域锁会失效或选区错位。
-            if out.size != base.size:
+            for _attempt in range(_retry_max + 1):
+                out, info = gen_api.generate(
+                    images, prompt, cfg, model=model, timeout=timeout,
+                    image_size=(size_is_native.get(quality) if is_native else None),
+                    total_timeout=GEN_BUDGET,
+                    aspect_ratio=aspect_for_size(base.size),
+                )
+                # 上游只给标准画幅，居中裁回上传图比例：不拉伸，选区才不会整体错位
+                out = fit_output_to_aspect(out, base.size)
+                # 坐标系归一：后面「区域冻结 / 织纹保真 / 结构关系」全部按原图坐标
+                # 光栅化选区，成品尺寸必须先对齐原图，否则区域锁会失效或选区错位。
+                if out.size != base.size:
+                    sys.stderr.write(
+                        f"  [尺寸归一] AI 成片 {out.size[0]}×{out.size[1]} → "
+                        f"原图 {base.size[0]}×{base.size[1]}\n")
+                    out = out.resize(base.size, Image.LANCZOS)
+
+                if not _retry_on:
+                    break
+                _miss = uncovered_rate(out, base, _u_mask)
+                # 主判据换成「铺料比例」：差异口径会把「保留包边」误判成「没画」。
+                _painted, _psep = painted_fraction(out, base, _u_mask, _u_tgt)
+                if _psep < UNCOVERED_SEP_MIN:
+                    # 目标色与底图色度几乎一样（白网布贴白网布）：模型不可能
+                    # 产生色度变化，差异口径的 miss 只反映纹理/明度抖动，
+                    # 拿它重发是白等一趟 —— 直接放行，交给补齐走彩度口径兜底。
+                    sys.stderr.write(
+                        f"  [漏画重试] 目标色与底图色度仅差 {_psep:.1f}"
+                        f"（同色换料），不做重发判断\n")
+                    break
+                _bad = 1.0 - _painted
+                _thr_use = _paint_thr
+                _retry_log.append(round(_bad, 4))
+                _miss_log.append(round(_miss, 4))
+                _go, _why = retry_decision(_retry_log, _thr_use, _retry_max)
+                if not _go:
+                    if _why.startswith("漏画稳定"):
+                        sys.stderr.write(
+                            f"  [漏画重试] 连续两次都是未铺 {100 * _bad:.1f}%，"
+                            f"判定该样本确定性漏画，停止重发\n")
+                    break
+                if time.time() - _t_gen > _retry_secs:
+                    sys.stderr.write(
+                        f"  [漏画重试] 未铺 {100 * _bad:.1f}%（差异口径漏画 {100 * _miss:.1f}%），"
+                        f"但已耗时 {time.time() - _t_gen:.0f}s 超预算，不再重发\n")
+                    break
                 sys.stderr.write(
-                    f"  [尺寸归一] AI 成片 {out.size[0]}×{out.size[1]} → "
-                    f"原图 {base.size[0]}×{base.size[1]}\n")
-                out = out.resize(base.size, Image.LANCZOS)
+                    f"  [漏画重试] 第 {len(_retry_log)} 次未铺 {100 * _bad:.1f}% "
+                    f"> {100 * _thr_use:.0f}%（差异口径漏画 {100 * _miss:.1f}%），"
+                    f"重发（{len(_retry_log)}/{_retry_max}）\n")
+            if _retry_log:
+                info["uncovered_rate"] = _miss_log[-1]
+                info["unpainted_rate"] = round(1.0 - _retry_log[-1], 4)
+                info["uncovered_tries"] = len(_retry_log) - 1
+                info["uncovered_log"] = _miss_log
+                sys.stderr.write(
+                    f"  [漏画重试] 采用第 {len(_retry_log)} 次出片，未铺 "
+                    f"{100 * _retry_log[-1]:.1f}%（差异口径漏画 {100 * _miss_log[-1]:.1f}%）\n")
         except Exception as e:                                   # noqa: BLE001
             sys.stderr.write(f"  权重直传生图失败: {e}\n")
             log_gen_error("权重直传生图", e, {
@@ -6409,9 +7744,13 @@ class Handler(BaseHTTPRequestHandler):
                         rmin = float(req.get("ring_min_alpha", 0.25))
                     except (TypeError, ValueError):
                         rmin = 0.25
+                    _fabric_mode = not color_mode and not pattern_mode
+                    _smooth = ((color_mode and _w1(req, "color_smooth_boundary")) or
+                               (_fabric_mode and _w1(req, "fabric_smooth_boundary")))
                     out, ring_meta = _fade_color_ring(
                         out, base, [g.get("mask") for g in groups],
-                        expanded_masks, int(radius), ring_min_alpha=rmin)
+                        expanded_masks, int(radius), ring_min_alpha=rmin,
+                        smooth_zero_tail=_smooth)
                     if ring_meta.get("enabled"):
                         sys.stderr.write(
                             f"  [边界羽化] 选区外 {int(radius)}px 缓冲圈已按距离渐隐"
@@ -6478,13 +7817,59 @@ class Handler(BaseHTTPRequestHandler):
                         + ("（全部保留 AI 原片）" if col_meta.get("skipped") else "") + "\n")
             except Exception as e:              # noqa: BLE001
                 sys.stderr.write(f"  [色系校准] 失败，保留 AI 原片: {type(e).__name__}: {e}\n")
+
+        # W1 color_seam_fit：色系交界贴合（首次让色系走共用结构关系代码）。
+        # ① _structure_relation_pass 现在显式吃 color_mode 开关，不碰面料默认路径；
+        # ② 1px 边界线 → G4 seam_lock_overlay 把原图暗缝回注，只动 L。
+        seam_meta = {"enabled": False}
+        if color_mode and _w1(req, "color_seam_fit"):
+            try:
+                _seam_req = dict(req, edge_contact_gain=0.22, _allow_color_seam=True)
+                out, seam_meta = self._structure_relation_pass(out, base, groups, _seam_req)
+                boundary = np.zeros((base.height, base.width), bool)
+                for g in groups:
+                    gm, _a, _ = _group_mask(base, g)
+                    if gm is None or not gm.any():
+                        continue
+                    # 内边界 1px（形态学 erode 差分）
+                    inner = gm & ~_dilate_square(~gm, 1)
+                    boundary |= inner
+                if boundary.any():
+                    out = target_preview.seam_lock_overlay(
+                        out, base, boundary, band_px=4, strength=0.65)
+                seam_meta["seam_lock"] = bool(boundary.any())
+                sys.stderr.write(
+                    f"  [色系交界] 接触阴影 + 缝线锁定（{seam_meta.get('groups', 0)} 组）\n")
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(
+                    f"  [色系交界] 失败，保留原样: {type(e).__name__}: {e}\n")
+        lock_meta["color_seam"] = seam_meta
         lock_meta["color_render"] = col_meta
+
+        # W1 color_crop_regen：失败回退式重试 / 强制裁剪重绘。
+        # baseline 用 G0 实测中位（reports/G0-report.md §2），judge_color 必须传它，
+        # 否则绝对门槛会让每个请求都重试。
+        crop_meta = {"enabled": False, "groups": []}
+        if color_mode and _w1(req, "color_crop_regen"):
+            _w1_baseline = {
+                "residual": 0.420, "dE_p90": 22.467, "dL": -5.119, "detail": 0.938}
+            try:
+                out, crop_meta = _w1_crop_regen(
+                    out, base, groups, req, _w1_baseline, cfg, model, timeout)
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(
+                    f"  [裁剪重绘] 整体失败，保留原片: {type(e).__name__}: {e}\n")
+        lock_meta["color_crop_regen"] = crop_meta
 
         # 织纹保真：AI 只学到「蓝色网布」这类概念，颜色对但织纹拓扑会被改掉
         # （圆形华夫格→菱形网格）。这里按组把真实面料高频回注到 AI 光影上；
         # 失败自动降级为纯 AI 结果，绝不让后处理毁掉成片。
         tex_meta = {"enabled": False}
-        if not color_mode:
+        # 2026-12-07 意图模式：Lovart 写法让模型自己把织纹画对（Via Marte 实测
+        # raw on 颗粒自然、无网格），本地高频回注反而把好纹理压平。意图模式下
+        # 默认跳过，可显式 texture_fidelity_force=true 找回。
+        _intent_skip_post = bool(_intent) and req.get("intent_postprocess") is not True
+        if not color_mode and not _intent_skip_post:
             try:
                 out, tex_meta = self._texture_fidelity_pass(out, base, groups, req)
                 if tex_meta.get("enabled"):
@@ -6500,7 +7885,7 @@ class Handler(BaseHTTPRequestHandler):
         # 结构关系：所有面料（含皮革/麂皮等被织纹保真跳过的）都在交界处
         # 生成接触阴影/压边高光，消除平贴纸感。失败自动降级，不影响成片。
         struct_meta = {"enabled": False}
-        if not color_mode:
+        if not color_mode and not _intent_skip_post:
             try:
                 out, struct_meta = self._structure_relation_pass(out, base, groups, req)
                 if struct_meta.get("enabled"):
@@ -6546,7 +7931,9 @@ class Handler(BaseHTTPRequestHandler):
         # 必须排在保险丝之后：补齐用的是平铺面料，细节量天然低于 AI 渲染，
         # 放在前面会被保险丝判成「后处理弄糊了」而整组回退，等于白补。
         cov_meta = {"enabled": False}
-        if not color_mode:
+        # 意图模式下模型把选区画完整（Via Marte 实测 AI 原片漏画仅 2.9%），
+        # 平铺补齐只会把模型画对的区域涂成硬边色块，默认跳过。
+        if not color_mode and not _intent_skip_post:
             try:
                 out, cov_meta = _fill_uncovered(out, base, groups, req,
                                                 base_bytes=self._image_bytes(base))
@@ -6565,7 +7952,7 @@ class Handler(BaseHTTPRequestHandler):
         # 用面料包的 albedo 高频 + height 法线光影把真实纹理铺进选区，
         # 必须排在材质物理之前（后者从成片提颗粒法线，纹理对了法线才对）。
         pbr_meta = {"enabled": False}
-        if not color_mode:
+        if not color_mode and not _intent_skip_post:
             try:
                 out, pbr_meta = _pbr_texture_pass(out, base, groups, req)
                 if pbr_meta.get("enabled"):
@@ -6595,6 +7982,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:              # noqa: BLE001
                 sys.stderr.write(f"  [材质物理] 失败: {type(e).__name__}: {e}\n")
         lock_meta["material_physics"] = mat_meta
+
+        # W2 fabric_crop_regen：未识别区域 / 漏画 >0.15 / judge_fabric 不达标 →
+        # 局部放大重绘 + paste_back 精准回贴。放在材质物理之后、收口冻结之前。
+        crop_fabric_meta = {"enabled": False, "groups": []}
+        if not color_mode and _w1(req, "fabric_crop_regen"):
+            try:
+                out, crop_fabric_meta = _w2_crop_regen(
+                    out, base, groups, req, cfg, model, timeout)
+                if crop_fabric_meta.get("enabled"):
+                    sys.stderr.write(
+                        f"  [面料裁剪重绘] {len(crop_fabric_meta['groups'])} 组已局部重绘回贴\n")
+            except Exception as e:                            # noqa: BLE001
+                sys.stderr.write(
+                    f"  [面料裁剪重绘] 整体失败，保留原片: {type(e).__name__}: {e}\n")
+        lock_meta["fabric_crop_regen"] = crop_fabric_meta
 
         # 收口冻结：织纹回注 / 压边 / 锐度对齐都带羽化，边界会有几像素外溢。
         # 最后再冻一次，保证「选区外 == 原图」是硬约束，而不是近似。
@@ -6631,6 +8033,19 @@ class Handler(BaseHTTPRequestHandler):
             "quality": quality, "upstream_s": info.get("elapsed_s"),
             "aspect": info.get("aspect_ratio"),
         })
+        # 上游走了哪条路：Flow2API 包装器是「Flow 主路径 → Gemini 兜底」，
+        # 兜底路径对 mask 约束明显更弱（2026-12-04 漏画 36%~61% 期间唯一能拿到的
+        # 上游侧线索）。每次生成打一行，便于把漏画和路径对上。
+        sys.stderr.write(
+            f"  [上游] {info.get('upstream_path') or '?'} @ {info.get('upstream')}"
+            f"（第 {info.get('attempt')} 次尝试，{info.get('elapsed_s')}s，"
+            f"keys={info.get('raw_keys')}）\n")
+        # 现象级线索：漏画率和上游路径同屏，便于一眼看出「是端点没画还是兜底路径弱」
+        if info.get("uncovered_rate") is not None:
+            sys.stderr.write(
+                f"  [漏画] 选区未动 {100 * info['uncovered_rate']:.1f}%，"
+                f"重发 {info.get('uncovered_tries', 0)} 次，"
+                f"历程 {info.get('uncovered_log')}\n")
         return self._json({
             "ok": True,
             "image": self._b64png(out),
@@ -6640,13 +8055,21 @@ class Handler(BaseHTTPRequestHandler):
             "ms": round((time.time() - t0) * 1000),
             "gen": {"provider": info.get("provider"), "model": model,
                     "size": list(out.size), "elapsed_s": info.get("elapsed_s"),
-                    "aspect_ratio": info.get("aspect_ratio")},
+                    "aspect_ratio": info.get("aspect_ratio"),
+                    "uncovered_rate": info.get("uncovered_rate"),
+                    "uncovered_tries": info.get("uncovered_tries")},
             "pipeline": "weight_direct",
             "color_mode": color_mode,
             "pattern_mode": pattern_mode,
+            # 锚点来源：服务端渲染 = 确定性物理渲染，前端预览 = 引擎不可用时的兜底。
+            # 前端据此提示"位置由服务端锁定"，出问题也能一眼看出走的是哪条路。
+            "anchor_source": _pv_src if pv is not None else "none",
             "c1": {"strength": round(c1_strength, 2),
                    "fit": "L_final = 0.84 × L_target + 3.7"},
             "texture_lock": lock_meta,
+            "w2": {"fabric_union": fabric_union_meta,
+                   "prompt_chars": len(prompt),
+                   "n_images": len(images)},
             "expand": {"enabled": bool(used_radius), "radius_px": int(used_radius),
                        "baseline": "short_side_1pct_clamped_6_12"},
         })

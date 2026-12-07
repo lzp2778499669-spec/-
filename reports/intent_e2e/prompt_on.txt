@@ -1,0 +1,50 @@
+[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its leather upper panels, using the leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and grain structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2's pixels.
+
+REGION 1/1 "橙红荔枝纹皮革": F2=marked original | SWATCH F3 | MASK F4 (white=fabric)
+
+REPLACE ZONE: only the leather panels listed in the build order below. Their boundaries are
+anchored to the STITCH LINE and the sewn construction edge, not to colour similarity — a pale
+leather panel and a cream mesh panel can have close values, so never group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe's silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-leather panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS: the grain must wrap the true 3D curvature of each panel — nodule
+scale reads larger and clearer on flat areas, and compresses, stretches and foreshortens
+naturally across curves, heel radii and side bulges. Keep the grain at a realistic scale for
+this viewing distance: clearly legible but never oversized, never tiled, never repeating as a
+flat pattern. There is NO motif grid — grain size follows the swatch, spacing stays irregular,
+varied granule size, wandering rows, never aligned into a regular lattice or honeycomb. At every
+panel junction add a natural pressed-edge shadow and a slight rolled thickness so the new
+leather meets the mesh, the laces, the sole and the stitching convincingly — a seam is two
+edges with thickness, not a soft gradient. Any logo or eyelet must sit ON TOP of the new leather
+with correct contact shadow and unchanged metal sparkle — give it an explicit layer position
+so it is not dissolved as a colour patch. Every stitch line is a reference: the grain runs
+around it, never over it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+[BUILD ORDER]
+  Region "橙红荔枝纹皮革" [TARGET Figure 2] ← swatch Figure 3, mask Figure 4 (white mask x 6–92%, y 27–65%, 15.4% of frame):
+    MATERIAL = 橙红荔枝纹皮革 (leather)
+    SURFACE = random grain/pile taken from the swatch. NO repeating motif grid, NO tile rows, NO honeycomb: keep the swatch's own grain size, spacing irregular, never aligned into a lattice.
+
+
+FINAL CHECK (silently): only the named leather panels changed? every locked part — sole, laces,
+eyelets, logo, mesh, stitching, background — still as Figure 1? grain natural and irregular,
+not tiled or lattice-shaped? boundaries read as real seams with thickness?
+
+Material physics + surface relief (measured from Figure 2 target and Figure 1 source region; texture / light / perceived depth follow the fabric, the shoe's construction stays EXACTLY as drawn):
+- The target material is natural hide leather (smooth grain finish): natural hide: a tight irregular grain over dense fiber, semi-mirror specular that follows the panel curvature, gentle color variation across the hide, soft rounded creases, edges that thin out slightly. Measured surface: has a pronounced open/holey structure with regular perforations; moderate sheen; fine visible texture. Render it as real hide: highlight bands run along the convex panels, every crease and seam carries a clean shadow, grain density varies slightly across the panel instead of tiling evenly, and the surface stays stiff — it must not drape or wrinkle like cloth. SURFACE RELIEF ON FIXED STRUCTURE: Lychee / pebbled grain: render each cell as a small raised dome with dark recessed fissures between cells; domes catch a tight highlight, fissures hold deeper colour. The panel stays exactly its original shape — read the suppleness in the grain and the light, not in a thicker silhouette. SHOE PART (leather): This is a LEATHER upper panel: the fabric follows the hide's natural creases and the panel's stitched outline; keep the tight grain and the clean edge fold.

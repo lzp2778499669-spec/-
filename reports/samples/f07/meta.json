@@ -21,17 +21,17 @@
    "mode": "fabric"
   }
  ],
- "preview_s": 1.1,
- "wall_clock_s": 101.2,
+ "preview_s": 1.8,
+ "wall_clock_s": 99.5,
  "n_calls": 1,
- "prompt_chars": 12406,
- "n_images": 36,
+ "prompt_chars": 2494,
+ "n_images": 11,
  "pipeline": "weight_direct",
- "captured_at": "2026-12-03 14:12:39",
+ "captured_at": "2026-12-04 11:49:26",
  "complete": true,
  "expand": {
-  "enabled": true,
-  "radius_px": 12,
+  "enabled": false,
+  "radius_px": 0,
   "gaps": null,
   "clipped": null
  },

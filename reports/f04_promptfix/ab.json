@@ -1,0 +1,23 @@
+[
+ {
+  "arm": "lock_on",
+  "texture_lock": 1,
+  "wall_s": 122.0,
+  "serial": true,
+  "groups_ok": 2,
+  "g0": {
+   "paint": 0.4249,
+   "sep": 56.9,
+   "changed": 0.9172,
+   "de_p90": 36.44,
+   "wrong": 1
+  },
+  "g1": {
+   "paint": 0.3414,
+   "sep": 2.64,
+   "changed": 0.6228,
+   "de_p90": 21.3,
+   "wrong": 1
+  }
+ }
+]

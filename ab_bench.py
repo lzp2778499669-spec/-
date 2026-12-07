@@ -89,6 +89,12 @@ COLS = ["sample_id", "page", "residual", "improve", "dE_p90", "de_base_p90",
         "dL", "detail", "seam_continuity", "scale_ratio", "wall_clock_s",
         "n_calls", "prompt_chars", "n_images"]
 
+# G1 落地判据库后自动生效；当前保持空列。不得改动 COLS 与列序。
+try:
+    from quality_metrics import scale_ratio as _scale_ratio
+except ImportError:
+    _scale_ratio = None
+
 # ---------------------------------------------------------------- 色彩空间
 
 def srgb_to_lab(rgb):
@@ -327,6 +333,19 @@ def evaluate(s):
               "seam_continuity", "scale_ratio"):
         v = m.get(k)
         row[k] = "" if v is None else round(v, 4)
+    # scale_ratio 挂钩：G1 的 quality_metrics 就绪后，面料样本按 pack 找 swatch 回填。
+    # 缺包 / 缺 swatch / 判据异常一律留空字符串，不填 0、不编造。
+    if (_scale_ratio is not None and s["page"] == "fabric" and s.get("pack")):
+        swatch_path = os.path.join(HERE, "material_kb", "pbr", s["pack"], "albedo.png")
+        if os.path.isfile(swatch_path):
+            try:
+                sr = _scale_ratio(final, _open_rgb(swatch_path), mask,
+                                  expect_scale=float(s.get("expect_scale", 1.0)))
+                if sr is not None and np.isfinite(sr):
+                    row["scale_ratio"] = round(float(sr), 4)
+            except Exception:                                    # noqa: BLE001
+                pass                                             # 判据异常不打断基线
+
     for k in ("wall_clock_s", "n_calls", "prompt_chars", "n_images"):
         v = s.get(k)
         row[k] = "" if v is None else v

@@ -22,16 +22,16 @@
   }
  ],
  "preview_s": 2.2,
- "wall_clock_s": 88.6,
+ "wall_clock_s": 146.6,
  "n_calls": 1,
- "prompt_chars": 12059,
- "n_images": 37,
+ "prompt_chars": 2481,
+ "n_images": 11,
  "pipeline": "weight_direct",
- "captured_at": "2026-12-03 14:10:56",
+ "captured_at": "2026-12-04 11:47:44",
  "complete": true,
  "expand": {
-  "enabled": true,
-  "radius_px": 12,
+  "enabled": false,
+  "radius_px": 0,
   "gaps": null,
   "clipped": null
  },

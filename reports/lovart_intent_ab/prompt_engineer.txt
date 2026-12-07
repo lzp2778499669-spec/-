@@ -1,0 +1,29 @@
+[TASK: REPLACE FABRIC IN THE MARKED WHITE AREAS — ONE PASS, IMAGE EDIT]
+Figure 1 = ORIGINAL SHOE PHOTO. Figure 2 = fabric SWATCH. Figure 3 = MASK (white=fabric, black=keep).
+
+[THINGS TO AVOID]
+A. The mask figure is a WORK INSTRUCTION, not image content. Output a clean product photo.
+B2. COVER THE WHOLE WHITE AREA, right up to the mask edge, no leftover original strip.
+B3. Keep boundaries free of dark outlines; contact shadow should read as soft shading.
+D. KEEP THE SHOE'S CONSTRUCTION AS A GUIDE. Every sole tread, groove, embossed logo, stitch row,
+   seam, eyelet, panel edge in Figure 1 is best kept as drawn. Avoid carving, smoothing, adding,
+   removing or relocating structural details.
+E. Avoid relighting or re-rendering the whole shoe.
+
+[HOW TO EXECUTE]
+1. Find the WHITE mask pixels in Figure 3; place Figure 2's swatch into them using the build
+   order below. Take the TARGET's motif count, angle and density as reference, then render
+   real surface relief: lychee cells with dark fissures, small broken highlights on crowns,
+   dark valleys, compressed where the surface turns away. Keep every seam, stitch and outline
+   from Figure 1 in place.
+2. Render the transition band at the boundary: carry fabric up to the line with a natural seam
+   shadow; grey feather pixels at the mask edge still belong to the region.
+3. Keep every BLACK pixel close to Figure 1.
+
+[BUILD ORDER]
+  Region "orange lychee pebbled leather": SWATCH Figure 2, MASK Figure 3 (white 15.4% of frame).
+    MATERIAL = orange lychee pebbled leather (leather)
+    MOTIFS ≈ 21 across × 21 down (match TARGET).
+
+FINAL CHECK: swatch placed in every white pixel? original hidden? motif count right? every sole
+tread, stitch, eyelet and outline close to Figure 1 — and everything outside the mask unchanged?

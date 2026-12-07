@@ -48,17 +48,17 @@
    "coverage": 6.59
   }
  ],
- "preview_s": 1.3,
- "wall_clock_s": 68.0,
+ "preview_s": 2.2,
+ "wall_clock_s": 93.2,
  "n_calls": 1,
- "prompt_chars": 7767,
- "n_images": 16,
+ "prompt_chars": 2608,
+ "n_images": 13,
  "pipeline": "weight_direct",
- "captured_at": "2026-12-03 13:50:26",
+ "captured_at": "2026-12-03 17:24:01",
  "complete": true,
  "expand": {
-  "enabled": true,
-  "radius_px": 18,
+  "enabled": false,
+  "radius_px": 0,
   "gaps": null,
   "clipped": null
  },

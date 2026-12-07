@@ -16,6 +16,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ab_bench as B  # noqa: E402
+import color_target as CT  # noqa: E402
 
 FAIL = []
 
@@ -116,10 +117,38 @@ def test_detail_ratio():
 def test_csv_contract():
     """CSV 列名与顺序是契约，不能被改动。"""
     print("\n[6] CSV 契约")
-    want = ["sample_id", "page", "residual", "dE_p90", "dL", "detail",
-            "seam_continuity", "scale_ratio", "wall_clock_s", "n_calls",
-            "prompt_chars", "n_images"]
-    check("12 列且顺序一致", B.COLS == want, str(B.COLS))
+    want = ["sample_id", "page", "residual", "improve", "dE_p90", "de_base_p90",
+            "dL", "detail", "seam_continuity", "scale_ratio", "wall_clock_s",
+            "n_calls", "prompt_chars", "n_images"]
+    check("14 列且顺序一致", B.COLS == want, str(B.COLS))
+
+
+def test_target_anchor_strength():
+    """锁定 color_target.target_anchor_L 的 strength 语义（C1 已证伪，实现冻结）。
+
+    strength=0 → clip(L_target, 2, 100)
+    strength=1 → clip(L_target - pending_shift(L_target), 2, 100)
+    strength=0.5 → 严格落在两者之间（只在未触发 clip 的区间断言）。
+    """
+    print("\n[7] target_anchor_L strength 语义（实现只读）")
+    for L_t in (6.3, 20.0, 55.0, 80.0):
+        s0 = CT.target_anchor_L(L_t, 0.0)
+        s1 = CT.target_anchor_L(L_t, 1.0)
+        want0 = float(np.clip(L_t, 2.0, 100.0))
+        want1 = float(np.clip(L_t - CT.pending_shift(L_t), 2.0, 100.0))
+        check("L*=%.1f strength=0 == clip(L_target)" % L_t,
+              abs(s0 - want0) < 1e-9, "got %.6f want %.6f" % (s0, want0))
+        check("L*=%.1f strength=1 == clip(L_target - pending_shift)" % L_t,
+              abs(s1 - want1) < 1e-9, "got %.6f want %.6f" % (s1, want1))
+        s05 = CT.target_anchor_L(L_t, 0.5)
+        lo, hi = min(s0, s1), max(s0, s1)
+        check("L*=%.1f strength=0.5 严格居中" % L_t,
+              lo < s05 < hi, "got %.6f in (%.6f, %.6f)" % (s05, lo, hi))
+    # 饱和边界：浅色端推到 100 封顶；strength=0 时下限 2
+    check("浅色端 strength=1 封顶 100",
+          abs(CT.target_anchor_L(95.0, 1.0) - 100.0) < 1e-9)
+    check("极暗端 strength=0 下限 2",
+          abs(CT.target_anchor_L(1.0, 0.0) - 2.0) < 1e-9)
 
 
 def main():
@@ -129,6 +158,7 @@ def main():
     test_dl_sign()
     test_detail_ratio()
     test_csv_contract()
+    test_target_anchor_strength()
     print("\n" + ("全部通过" if not FAIL else "失败 %d 项: %s" % (len(FAIL), FAIL)))
     return 0 if not FAIL else 1
 

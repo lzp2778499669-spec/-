@@ -3,7 +3,7 @@ Figure 1 = ORIGINAL SHOE PHOTO. Use it as the guide for geometry, sole tread, st
 logos, laces, camera, background, AND for the existing light. Aim to replace the DIFFUSE COLOUR only.
 Every region has THREE figures: a TARGET, a COLOUR CARD and a MASK. A flat colour patch pasted on
 top, or a colour that ignores the panel's real light, is best avoided.
-REGION 1/1 "皮革·色系": F2 = original with "皮革·色系" marked (geometry only) | COLOUR CARD F3 = this region's colour only | MASK F4 = white recolour, black frozen | MATERIAL F5 = this selection's original surface
+REGION 1/1 "皮革·色系": F2=marked original | CARD F3 | MASK F4 (white=recolour) | MATERIAL F5
 
 [THE PHYSICS — a photo is albedo x light + specular]
 P1. REPLACE ONE TERM. Swap the panel's diffuse albedo for the card colour; keep the light term
@@ -71,13 +71,11 @@ F. Same shoe, same camera, same pose. Avoid a second shoe, collage, new parts or
    Grey feather pixels at the mask edge still belong to the region.
 4. Keep every BLACK pixel close to Figure 1.
 
-[BUILD ORDER — REFERENCE GUIDANCE]
-Figure 1 is the original shoe and does not yet contain these colours; use Figure 1's own light (P1-P5) as the guide.
+[BUILD ORDER]
+Figure 1 shows the original light; apply these colours to it.
   Region "皮革·色系" [TARGET Figure 2] ← COLOUR CARD Figure 3, mask Figure 4:
-    MATERIAL REFERENCE F5 = original UNCOLOURED pixels of THIS selection (outside dimmed grey). Identify the surface here — not from the name — and apply its response.
+    MATERIAL REFERENCE F5 = this region's original pixels.
     COLOUR = SOLID #B03A2E at 0%.
-  KEEP THE SHOE'S CONSTRUCTION: colour only — every sole tread / lug / groove, embossed logo, stitch   row, seam, eyelet, panel edge, thickness and relief in Figure 1 is best kept as drawn,   even when the sole itself is the region being recoloured.
-  RECHECK: card colour? material judged from the REFERENCE, not the name? texture,   stitches and logo intact? no flat field or sticker edge?
 
 FINAL CHECK: all 1 regions use their OWN colour? material matches its REFERENCE, not its
 name? original texture, stitches, logo and sole tread intact? highlights white, dye deeper in

@@ -19,9 +19,9 @@
   2048,
   2048
  ],
- "captured_at": "2026-12-03 13:21:20",
- "wall_clock_s": 96.8,
+ "captured_at": "2026-12-04 16:16:22",
+ "wall_clock_s": 345.4,
  "n_calls": 1,
- "prompt_chars": 6741,
- "n_images": 10
+ "prompt_chars": 2050,
+ "n_images": 7
 }

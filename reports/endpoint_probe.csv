@@ -1,0 +1,3 @@
+sample_id,wall_clock_s,miss_ratio,raw_chroma,final_rgb,final_chroma,white8,fine,coarse,seam_lp,use_mat,cov_ratio,pbr_mode
+f06,100.5,0.445,4.6,"167,124,96",25.0,0.0724,5.529,1.781,0.867,False,,additive
+f06,101.1,0.042,31.8,"167,120,89",30.8,0.0584,4.948,1.635,0.905,False,,additive

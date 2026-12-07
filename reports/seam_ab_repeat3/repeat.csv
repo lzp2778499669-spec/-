@@ -1,0 +1,2 @@
+sample_id,config,rep,old_seam,new_seam_b12,new_seam_b8,new_seam_b12_blur,detail,wall_clock_s
+f01,default,1,0.5184710621833801,0.7774304822602287,0.8395763757030066,0.8437248237952729,1.6502519845962524,145.2

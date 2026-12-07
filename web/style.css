@@ -379,7 +379,7 @@ canvas.picking{cursor:crosshair}
 }
 .shoe-boxes{display:flex;justify-content:center;width:100%}
 .shoe-boxes.single .shoe-box-row{display:none}
-.shoe-boxes.multi #dropShoe,.shoe-boxes.multi #dropShoeR{display:none}
+.shoe-boxes.multi #dropShoe,.shoe-boxes.multi #dropShoeR,.shoe-boxes.multi #dropShoeP{display:none}
 .shoe-boxes.multi .shoe-box-row{display:flex;gap:10px;justify-content:center;width:100%}
 .shoe-box{
   border:1px dashed #4a4a56;border-radius:8px;
@@ -2033,3 +2033,173 @@ canvas.space-pan.panning,canvas.space-pan:active{cursor:grabbing!important}
 .dsd-swatch-tip .tip-chip{width:100%;height:80px;border-radius:8px 8px 0 0;border:0;margin-bottom:0}
 .dsd-swatch-tip .tip-name{font-size:14px;color:#333;line-height:1.35;text-align:center;white-space:nowrap;margin-top:8px;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
 .dsd-swatch-tip .tip-code{font-size:14px;color:#666;line-height:1;text-align:center;white-space:nowrap;margin-top:3px}
+
+/* =====================================================================
+   图案上身页（#pageOnbody）：右栏 UI 复刻 diction-sd 服装实验室 · 图案上身
+   实测基准（目标站 413px 栏 / 347px 内容）：卡片 #171717、虚线 #333、
+   圆角 8、上传卡 1:1、示例图 73、更多示例图 84×28、底部按钮 40 高。
+   本栏更宽（470–520），结构/间距/字号 1:1，尺寸等比放大。
+   ===================================================================== */
+.ob-sprite{position:absolute;width:0;height:0;overflow:hidden}
+#pageOnbody{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+#pageOnbody .brand,#pageOnbody .page-tabs{flex:none}
+#pageOnbody .page-tabs{margin-bottom:0}
+
+/* 只有中间内容区滚动，标题/标签/底部按钮固定（与目标站一致） */
+.ob-step{flex:1;min-height:0;overflow-y:auto;margin:16px -24px 0;padding:0 24px 4px;scrollbar-width:thin}
+.ob-step::-webkit-scrollbar{width:8px}
+.ob-step::-webkit-scrollbar-thumb{background:#33333f;border-radius:4px}
+.ob-step-title{display:flex;align-items:center;gap:4px}
+.ob-no{
+  width:20px;height:20px;flex:none;border:1px solid var(--acc);border-radius:50%;
+  font-style:normal;font-size:12px;line-height:18px;text-align:center;color:var(--acc);
+}
+.ob-step-title>span{font-size:16px;font-weight:600;color:var(--fg)}
+
+.ob-cards{display:flex;gap:13px;margin-top:16px}
+.ob-card{flex:1 1 0;min-width:0;position:relative;aspect-ratio:1/1}
+.ob-drop{
+  height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 8px;text-align:center;background:#171717;border:1px dashed #333;border-radius:8px;
+  cursor:pointer;transition:border-color .15s,background .15s;
+}
+.ob-drop:hover{border-color:color-mix(in srgb,var(--acc) 55%,#333);background:#1a1a1a}
+.ob-drop.over{border-color:var(--acc);background:#1e2415}
+.ob-up-ico{width:48px;height:48px;flex:none;color:#888;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ob-txt{margin-top:12px;font-size:14px;font-weight:600;line-height:1.15;color:#eee}
+.ob-txt span{color:var(--acc)}
+.ob-tip{margin-top:8px;font-size:12px;line-height:1.15;color:#666}
+.ob-work-btn{
+  margin-top:8px;width:100%;height:30px;flex:none;border:0;border-radius:8px;cursor:pointer;
+  background:rgba(203,255,46,.15);color:var(--acc);font:600 12px/30px inherit;font-family:inherit;
+  transition:background .15s;
+}
+.ob-work-btn:hover{background:rgba(203,255,46,.24)}
+
+.ob-img{position:absolute;inset:0;border-radius:8px;overflow:hidden;background:#171717;border:1px solid #2c2c2c}
+.ob-img>img{width:100%;height:100%;object-fit:contain;display:block}
+.ob-ops{
+  position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:10px 6px;
+  align-content:center;justify-content:center;padding:10px;background:rgba(0,0,0,.74);
+  opacity:0;transition:opacity .18s;border-radius:7px;
+}
+.ob-img:hover .ob-ops,.ob-img.show-ops .ob-ops{opacity:1}
+.ob-ops button{
+  appearance:none;border:0;background:transparent;color:#ddd;cursor:pointer;
+  flex:0 0 calc(33.33% - 6px);display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:2px;font:12px/1.1 inherit;font-family:inherit;
+}
+.ob-ops button:hover{color:var(--acc)}
+.ob-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.ob-crops{display:flex;gap:8px;margin-top:8px}
+.ob-crops:empty{display:none}
+.ob-crop-btn{
+  appearance:none;height:28px;padding:0 12px;border:0;border-radius:8px;cursor:pointer;
+  background:#2a2a2a;color:#ddd;font:12px/1 inherit;font-family:inherit;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.ob-crop-btn:hover{background:#333;color:#fff}
+
+.ob-samples{margin-top:16px;padding:18px 16px;background:#171717;border-radius:8px 8px 0 0}
+.ob-samples+.ob-samples{margin-top:0;border-radius:0 0 8px 8px}
+.ob-s-title{font-size:14px;font-weight:500;color:#eee}
+.ob-s-desc{margin:16px 0 0;padding-left:5px;list-style:disc}
+.ob-s-desc li{font-size:14px;line-height:24px;color:#666}
+.ob-s-desc li::marker{color:#666}
+.ob-s-grid{display:flex;gap:7px;margin-top:16px}
+.ob-thumb{
+  flex:1 1 0;min-width:0;aspect-ratio:1/1;border-radius:8px;overflow:hidden;cursor:pointer;
+  background:#262626;border:1px solid transparent;transition:border-color .15s,transform .15s;
+}
+.ob-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ob-thumb:hover{border-color:var(--acc)}
+.ob-thumb:active{transform:scale(.97)}
+.ob-s-more{margin-top:18px;display:flex;justify-content:center}
+.ob-more-btn{
+  appearance:none;height:28px;padding:0 14px;border:1px solid #444;border-radius:8px;
+  background:#171717;color:#888;font:12px/1 inherit;font-family:inherit;cursor:pointer;transition:.15s;
+}
+.ob-more-btn:hover{border-color:#666;color:#bbb}
+
+.ob-foot{
+  flex:none;margin:8px -24px 0;padding:12px 24px 20px;background:var(--bg2);
+}
+.ob-agree{padding-bottom:12px;text-align:center;font-size:12px;line-height:1.4;color:#888}
+.ob-agree a{color:#7c9c1b;text-decoration:none}
+.ob-agree a:hover{text-decoration:underline}
+.ob-actions{display:flex;gap:16px}
+.ob-gen,.ob-clear{
+  flex:1;height:40px;border:0;border-radius:8px;cursor:pointer;
+  font:600 16px/1 inherit;font-family:inherit;transition:filter .15s,opacity .15s;
+}
+.ob-gen{background:var(--acc);color:#1f1f1f}
+.ob-gen:hover{filter:brightness(1.06)}
+.ob-clear{background:#eee;color:#1f1f1f}
+.ob-clear:hover{filter:brightness(.94)}
+.ob-gen.is-locked{opacity:.55}
+
+/* 示例图弹窗 */
+.ob-mbox{width:min(900px,92vw);height:auto;max-height:90vh}
+.ob-mhead{position:relative;justify-content:center}
+.ob-mhead b{font-size:16px;color:#eee;align-self:center;font-weight:600}
+.ob-mhead .mclose{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.ob-mhint{font-size:13px;color:#888;margin:2px 0 14px}
+.ob-mgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+.ob-mcell{aspect-ratio:1/1;border-radius:8px;overflow:hidden;cursor:pointer;background:#262626;border:2px solid transparent;position:relative}
+.ob-mcell img{width:100%;height:100%;object-fit:cover;display:block}
+.ob-mcell:hover{border-color:#555}
+.ob-mcell.on{border-color:var(--acc)}
+.ob-mcell.on::after{
+  content:"✓";position:absolute;right:4px;top:2px;color:var(--acc);font-size:14px;font-weight:700;
+  text-shadow:0 1px 3px #000;
+}
+.ob-mfoot{display:flex;gap:12px;justify-content:center;padding:14px 18px;border-top:1px solid var(--line);flex:none}
+.ob-btn{height:34px;min-width:100px;border:0;border-radius:8px;cursor:pointer;font:600 14px/1 inherit;font-family:inherit}
+.ob-btn.primary{background:var(--acc);color:#1f1f1f}
+.ob-btn.ghost{background:#2a2a2a;color:#ddd}
+.ob-btn:hover{filter:brightness(1.08)}
+
+/* 裁切弹窗 */
+.ob-cbox{width:min(520px,92vw);height:auto;max-height:92vh}
+.ob-cbody{padding:18px;display:flex;flex-direction:column;align-items:center}
+.ob-crop-stage{
+  position:relative;width:min(100%,420px);aspect-ratio:1/1;overflow:hidden;
+  border-radius:10px;background:#0d0d0d;cursor:grab;touch-action:none;
+}
+.ob-crop-stage.dragging{cursor:grabbing}
+.ob-crop-stage img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;pointer-events:none;-webkit-user-drag:none}
+.ob-crop-grid{
+  position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff70;border-radius:10px;
+  background-image:
+    linear-gradient(to right,transparent 33.2%,#ffffff55 33.2%,#ffffff55 33.5%,transparent 33.5%,transparent 66.4%,#ffffff55 66.4%,#ffffff55 66.7%,transparent 66.7%),
+    linear-gradient(to bottom,transparent 33.2%,#ffffff55 33.2%,#ffffff55 33.5%,transparent 33.5%,transparent 66.4%,#ffffff55 66.4%,#ffffff55 66.7%,transparent 66.7%);
+}
+.ob-crop-tip{font-size:12px;color:#888;margin:12px 0 8px;text-align:center}
+.ob-crop-zoom{width:min(100%,420px);accent-color:var(--acc)}
+
+/* =====================================================================
+   图案替换页改用「图案上身」式结构：两张 1:1 上传卡 + 两块示例图，
+   下面接原有的图案调整 / 效果图预览 / 图片画质。整页由 .side 滚动，
+   所以这里取消 .ob-step 在图案上身页里的「内部滚动」设定。
+   ===================================================================== */
+#pagePattern .ob-step{
+  flex:none;min-height:0;overflow:visible;
+  margin:16px 0 0;padding:0;
+}
+#pagePattern .ob-step-title:not(:first-child){margin-top:20px}
+/* 示例图整块：鞋子款式 + 图案都上传后才隐藏（仅影响图案替换页） */
+#pagePattern #patternSamplesWrap{margin-top:20px}
+#pagePattern .ob-step .blk{margin-top:18px}
+/* 「图案填充」：结构分割完成后高亮可点，未完成置灰 */
+#btnPatternFillP{font-weight:700}
+#btnPatternFillP:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.5)}
+#btnPatternFillP.ready{
+  background:var(--acc);border-color:var(--acc);color:#1f1f1f;
+  box-shadow:0 0 0 1px rgba(203,255,46,.25),0 0 18px rgba(203,255,46,.16);
+}
+#btnPatternFillP.ready:hover:not(:disabled){background:#defc71;border-color:#defc71}
+#pagePattern #shoeMetaP{margin-top:6px}
+#pagePattern #shoeMetaP:empty{display:none}
+/* 示例图区在图案页里左右与卡片对齐，底部两块连成一张卡 */
+#pagePattern .ob-samples{padding:18px 16px}

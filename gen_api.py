@@ -319,12 +319,21 @@ def _narwhal_body(images, prompt, image_size: str, aspect_ratio: str | None = No
     }
 
 
-def _narwhal_extract(raw: dict) -> str | None:
+def _narwhal_extract_ex(raw: dict) -> tuple[str | None, str]:
+    """返回 (base64, 路径标签)。
+
+    上游是 Flow2API-TokenDynamic 包装器：「Flow 主路径 → Gemini 兜底」。
+    两条路的响应形状不同，这里顺手把用了哪条记下来 —— 2026-12-04 排查
+    「AI 从 12-03 的 0% 漏画变成 36%~61% 漏画」时，唯一能拿到的上游线索
+    就是这个（请求体逐字节没变，只能怀疑上游换路/换号）。
+      data.image_base64      → flow（Flow 主路径）
+      candidates[].inlineData → gemini（原生兜底，对 mask 约束明显更弱）
+    """
     data = raw.get("data")
     if isinstance(data, dict):
         v = data.get("image_base64") or data.get("image") or data.get("b64")
         if isinstance(v, str) and len(v) > 100:
-            return v
+            return v, "flow"
     cands = raw.get("candidates") or [{}]
     try:
         parts = ((cands[0].get("content") or {}).get("parts") or [])
@@ -333,12 +342,16 @@ def _narwhal_extract(raw: dict) -> str | None:
     for p in parts:
         inline = p.get("inlineData") or p.get("inline_data")
         if isinstance(inline, dict) and inline.get("data"):
-            return inline["data"]
+            return inline["data"], "gemini"
     for key in ("image_base64", "image", "b64", "base64"):
         v = raw.get(key)
         if isinstance(v, str) and len(v) > 100:
-            return v
-    return None
+            return v, "flat:" + key
+    return None, "none"
+
+
+def _narwhal_extract(raw: dict) -> str | None:
+    return _narwhal_extract_ex(raw)[0]
 
 
 def _gen_narwhal(images, prompt, cfg, model, timeout, retry, retry_delay, image_size,
@@ -371,7 +384,7 @@ def _gen_narwhal(images, prompt, cfg, model, timeout, retry, retry_delay, image_
                 )
                 with OPENER.open(req, timeout=per) as r:
                     raw = json.loads(r.read())
-                b64 = _narwhal_extract(raw)
+                b64, _path = _narwhal_extract_ex(raw)
                 if not b64:
                     raise RuntimeError(
                         "响应里没有图片，keys=%s" % list(raw.keys())[:8]
@@ -381,6 +394,9 @@ def _gen_narwhal(images, prompt, cfg, model, timeout, retry, retry_delay, image_
                 return im, {
                     "model": model, "provider": "narwhal",
                     "upstream": ep, "config": cfg.get("name", "narwhal"),
+                    # 上游走的哪条路（flow / gemini / flat:*）：排查漏画用
+                    "upstream_path": _path,
+                    "raw_keys": [str(x) for x in list(raw.keys())[:8]],
                     "image_size": image_size or NARWHAL_IMAGE_SIZE,
                     "aspect_ratio": ar,
                     "elapsed_s": round(time.time() - t0, 1),

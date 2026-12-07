@@ -1,0 +1,37 @@
+Edit image 1 — the cream-white low-top lace-up sneaker studio product photo — by
+re-materialing ONLY its leather upper panels, using the orange-red lychee pebble-grain leather
+shown in image 2.
+
+Figure 1 = geometry and identity authority. Figure 2 = material and colour authority.
+Figure 3 = the leather panels, marked so you know which parts are editable; treat it as a
+work instruction, not image content.
+
+REPLACE ZONE (the only area to be re-rendered): toe bumper / toe wrap, eyestay panels flanking the lacing, side saddle and quarter panels, heel counter, leather collar edging, and the leather trim running down to the midsole. Convert all of these into the exact
+orange-red lychee pebbled leather of image 2: identical hue, chroma, surface sheen and grain
+structure to that swatch, nothing else. The colour words are only a semantic label — the real
+fidelity comes from image 2's actual pixels, not from adjectives.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to image 1): the shoe's silhouette,
+proportion, perspective, camera angle and framing; the off-white chunky rubber sole with its VM embossing, side grooves and anti-slip tread; the white perforated mesh toe box and mesh tongue; the thick braided woven laces and their exact tying pattern; the gold metal eyelets; the rhinestone-encrusted gold V logo on the side panel; every existing stitch line, seam and needle-sewn detail; the pale-grey studio background, the soft cast shadow, and the original lighting direction and intensity. The boundary of each leather
+panel is anchored to the STITCH LINE and the sewn construction edge, not to colour similarity —
+the cream mesh and the pale leather have close values, so never group them by colour.
+
+MATERIAL FUSION REQUIREMENTS: the lychee grain must wrap the true 3D curvature of each panel —
+nodule scale reads larger and clearer on flat areas, and compresses, stretches and foreshortens
+naturally across the toe curve, the heel radius and the side bulge. Keep the grain at a realistic
+lychee-leather scale for this viewing distance: nodules clearly legible but never oversized,
+never tiled, never repeating as a flat pattern. There is NO motif grid — grain size follows the
+swatch, spacing stays irregular, varied granule size, wandering rows, never aligned into a
+regular lattice or honeycomb. At every panel junction add a natural pressed-edge shadow and a
+slight rolled leather thickness so the new leather meets the mesh, the laces, the sole and the
+stitching convincingly — a seam is two edges with thickness, not a soft gradient. The rhinestone
+V logo and the gold eyelets must sit ON TOP of the new orange leather with correct contact
+shadow and unchanged metal sparkle — give them an explicit layer position so they are not
+dissolved as colour patches. Every existing stitch line is a reference: the grain runs around it,
+never over it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolor, and
+no orange colour bleed onto the white mesh, the laces, the sole, the background or the logo.
+
+Render as photorealistic commercial product photography, with the same sharpness, micro-contrast
+and detail level as the source image.

@@ -1,0 +1,3 @@
+fine_raw,coarse_raw,fine,coarse,d_fine,d_coarse,seam_lp,sample_id,config,file,wall_clock_s,pbr_enabled,albedo_mode,auto_gain,albedo_hf
+1.7871,1.5308,4.7881,1.891,3.001,0.3602,0.8586,f06,additive,final_ab_additive.png,126.6,True,additive,,0.88
+1.7871,1.5308,4.5904,0.8277,2.8033,-0.7031,0.8991,f06,replace,final_ab_replace.png,147.3,True,replace,,0.88

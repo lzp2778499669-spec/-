@@ -31,17 +31,18 @@ const PALETTE = [
 const cv = $('#cv');
 const ctx = cv.getContext('2d', { willReadFrequently: false });
 
-// 当前页面：面料填充 original / 色系替换 recolor。
+// 当前页面：面料填充 original / 色系替换 recolor / 图案替换 pattern / 图案上身 onbody。
 // 必须在文件顶部声明——初始化早期的 syncGenButtons→genUnlocked 就会读到它，
 // 放在文件中部会让 isRecolorWork() 触发 let 暂时性死区，整页脚本中断。
 let ACTIVE_PAGE = 'original';
-const pageSnapshots = { original: null, recolor: null };
+const pageSnapshots = { original: null, recolor: null, pattern: null, onbody: null };
 
 const S = {
   W: 0, H: 0,
   img: null,
   masks: [],
   mats: [],
+  pats: [],            // 图案库（图案替换页独立，绝不与面料库混用）
   sel: new Set(),
   hoverId: null,
   lockId: null,
@@ -216,6 +217,12 @@ async function segment(dataUrl, owner) {
 function pbrLocalEnabled() {
   const el = $('#pbrLocal');
   return !el || el.checked !== false;
+}
+
+/* 新写法（意图驱动）：默认关，勾上才传 intent_prompt=true。仅面料页有此勾选框。 */
+function intentPromptEnabled() {
+  const el = $('#intentPrompt');
+  return !!el && el.checked === true;
 }
 
 /* 图片画质：三按钮分段，读选中项的 data-q，默认 2k */
@@ -571,7 +578,7 @@ function renderLayer(m) {
    「Z.regions.length ? ... : S.masks...」这种二选一判断。
    ============================================================ */
 function filledRegions() {
-  // 色系替换页选区存的是 r.grad（纯色/渐变），面料页存的是 r.mat；两者都算「已填充」
+  // 色系替换页选区存的是 r.grad（纯色/渐变），面料/图案页存的是 r.mat；两者都算「已填充」
   if (Z.regions.length) return Z.regions.filter((r) => !!r.mat || !!r.grad);
   return S.masks.filter((m) => !!m.mat);   // 仅 ?demo=1 老数据
 }
@@ -580,18 +587,41 @@ function filledRegions() {
 function isRecolorWork() {
   return (typeof ACTIVE_PAGE !== 'undefined' && ACTIVE_PAGE === 'recolor');
 }
-/* 后端模块隔离标记：面料填充 = fabric，色系替换 = color。
-   后端按这个前缀分开底图缓存 / 任务，两个板块永不共用同一份缓存。 */
-function pageModule() { return isRecolorWork() ? 'color' : 'fabric'; }
-/* 按页面取「本页专属」的已填充选区：面料页只认 mat，色系页只认 grad。
-   解锁计数用这个，保证两页判定互不干扰。 */
+/* 图案替换页：与面料填充共用平铺渲染能力，但数据、缓存、生成链路全部分开。 */
+function isPatternWork() {
+  return (typeof ACTIVE_PAGE !== 'undefined' && ACTIVE_PAGE === 'pattern');
+}
+/* 后端模块隔离标记：面料填充 = fabric，色系替换 = color，图案替换 = pattern。
+   后端按这个前缀分开底图缓存 / 任务，三个板块永不共用同一份缓存。 */
+function pageModule() {
+  if (isRecolorWork()) return 'color';
+  if (isPatternWork()) return 'pattern';
+  return 'fabric';
+}
+/* 每页自己的尺寸信息 / 画质控件选择器（三页隔离） */
+function pageMetaSel() {
+  if (ACTIVE_PAGE === 'recolor') return '#shoeMetaR';
+  if (ACTIVE_PAGE === 'pattern') return '#shoeMetaP';
+  return '#shoeMeta';
+}
+function pageQualitySel() {
+  if (ACTIVE_PAGE === 'recolor') return '#genQualityR';
+  if (ACTIVE_PAGE === 'pattern') return '#genQualityP';
+  return '#genQuality';
+}
+/* 按页面取「本页专属」的已填充选区：面料页只认普通 mat，图案页只认 __pat 标记的 mat，
+   色系页只认 grad。解锁计数用这个，保证三页判定互不干扰。 */
 function pageFilledRegions() {
   if (typeof ACTIVE_PAGE !== 'undefined' && ACTIVE_PAGE === 'recolor') {
     return Z.regions.filter((r) => !!r.grad);
   }
+  if (isPatternWork()) {
+    // 图案页的填充带 __pat 标记：即使快照/历史里混进面料页数据也不会被当成图案
+    return Z.regions.filter((r) => !!(r.mat && r.mat.__pat));
+  }
   // 两页画布完全独立：这里再按字段过滤一次，防止任何跨页残留数据混入。
-  // 面料页严格只认 mat，色系页严格只认 grad。
-  if (Z.regions.length) return Z.regions.filter((r) => !!r.mat);
+  // 面料页严格只认普通 mat（排除图案页的 __pat 填充），色系页严格只认 grad。
+  if (Z.regions.length) return Z.regions.filter((r) => !!(r.mat && !r.mat.__pat));
   return filledRegions();   // ?demo=1 老数据兜底
 }
 /* 当前是否在用 demo 老数据（没有用户编辑选区） */
@@ -778,6 +808,16 @@ function activeMask() {
   return S.masks.find((x) => x.id === S.hoverId) || S.masks.find((x) => x.id === S.lockId) || null;
 }
 
+/* 「图案填充」按键：只有结构分割点过「完成」并生成选区后才高亮可点。 */
+function syncPatternFillBtn() {
+  const b = $('#btnPatternFillP');
+  if (!b) return;
+  const ready = !!(Z.finalized && Z.regions.length);
+  b.disabled = !ready;
+  b.classList.toggle('ready', ready);
+  b.title = ready ? '把当前图案分别填充到每个结构选区' : '请先完成鞋子结构分割，再填充图案';
+}
+
 function syncCur() {
   const objs = targets();
   const box = $('#curBox');
@@ -785,30 +825,46 @@ function syncCur() {
   const sR = $('#sRot'), vR = $('#vRot');
   const sT = $('#brightRange'), vT = $('#brightVal');
   const bR = $('#btnResetMat'), bC = $('#btnClearMat');
+  // 图案替换页：同一套选区/数值，独立控件（P 后缀）
+  const sSP = $('#sScaleP'), vSP = $('#vScaleP');
+  const sRP = $('#sRotP'), vRP = $('#vRotP');
+  const sTP = $('#brightRangeP'), vTP = $('#brightValP');
+  const bRP = $('#btnResetPatP');
   const filled = objs.filter((m) => m.mat);
   const any = filled.length > 0;
+  syncPatternFillBtn();
 
   [sS, sR, sT].forEach((el) => { if (el) el.disabled = !any; });
-  document.querySelectorAll('#segMode button').forEach((b) => { b.disabled = !any; });
+  [sSP, sRP, sTP].forEach((el) => { if (el) el.disabled = !any; });
+  document.querySelectorAll('#segMode button, #segModeP button').forEach((b) => { b.disabled = !any; });
 
   if (any) {
     const f = filled[0].mat;
     const rot = f.rot || 0;
     const br = (f.bright == null) ? 1 : f.bright;
+    const pf = (objs.find((m) => m.mat && m.mat.__pat) || {}).mat || f;
+    const op = (pf.opacity == null) ? 1 : pf.opacity;
     if (sS) { sS.value = clamp(Math.log10(f.scale), -2.2, 2.2).toFixed(2); vS.textContent = Math.round(f.scale * 100) + '%'; }
     if (sR) { sR.value = Math.round(rot); vR.textContent = Math.round(rot) + '°'; }
     if (sT) { sT.value = Math.round(br * 100); vT.textContent = Math.round(br * 100) + '%'; }
-    document.querySelectorAll('#segMode button').forEach((b) => {
+    if (sSP) { sSP.value = clamp(Math.log10(pf.scale), -2.2, 2.2).toFixed(2); vSP.textContent = Math.round(pf.scale * 100) + '%'; }
+    if (sRP) { sRP.value = Math.round(pf.rot || 0); vRP.textContent = Math.round(pf.rot || 0) + '°'; }
+    if (sTP) { sTP.value = Math.round(op * 100); vTP.textContent = Math.round(op * 100) + '%'; }
+    document.querySelectorAll('#segMode button, #segModeP button').forEach((b) => {
       b.classList.toggle('on', (b.dataset.mode || 'repeat') === (f.mode || 'repeat'));
     });
   } else {
     if (vS) vS.textContent = '—';
     if (vR) vR.textContent = '—';
     if (vT) vT.textContent = '—';
+    if (vSP) vSP.textContent = '—';
+    if (vRP) vRP.textContent = '—';
+    if (vTP) vTP.textContent = '—';
   }
 
   if (bR) bR.disabled = !objs.length;
   if (bC) bC.disabled = !objs.length;
+  if (bRP) bRP.disabled = !objs.length;
 
   if (!objs.length) {
     if (box) { box.className = 'cur empty'; box.textContent = '未选中（悬停或点击鞋件；悬停后可直接拖拽/滚轮）'; }
@@ -1012,6 +1068,57 @@ document.querySelectorAll('#segMode button').forEach((b) => {
     uPush();
     applyAdj({ mode: b.dataset.mode });
   });
+});
+
+/* 图案替换页：与面料页同一套调整函数，独立滑块 + 独立模式按钮 */
+['#sScaleP', '#sRotP', '#brightRangeP'].forEach((sel) => {
+  $(sel)?.addEventListener('pointerdown', () => uPush());
+});
+$('#sScaleP')?.addEventListener('input', (e) => {
+  const ms = targets().filter((m) => m.mat && m.mat.__pat);
+  if (!ms.length) return;
+  const box = unionBox(ms);
+  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+  const target = Math.pow(10, parseFloat(e.target.value));
+  zoomMats(ms, target / ms[0].mat.scale, cx, cy);
+});
+$('#sRotP')?.addEventListener('input', (e) => {
+  const ms = targets().filter((m) => m.mat && m.mat.__pat);
+  if (!ms.length) return;
+  applyAdj({ rot: parseFloat(e.target.value) });
+});
+/* 图案页第三根滑块改为「透明度」：拖动只改选区内图案的透明度，不再改明暗 */
+$('#brightRangeP')?.addEventListener('input', (e) => {
+  const ms = targets().filter((m) => m.mat && m.mat.__pat);
+  if (!ms.length) return;
+  applyAdj({ opacity: parseFloat(e.target.value) / 100 });
+});
+document.querySelectorAll('#segModeP button').forEach((b) => {
+  b.addEventListener('click', () => {
+    const ms = targets().filter((m) => m.mat && m.mat.__pat);
+    if (!ms.length) return;
+    uPush();
+    applyAdj({ mode: b.dataset.mode });
+  });
+});
+$('#btnResetPatP')?.addEventListener('click', () => {
+  const ms = targets().filter((m) => m.mat && m.mat.__pat);
+  if (!ms.length) return;
+  ms.forEach((r) => fillPatternRegion(r, r.mat.img, r.mat.name || '图案'));
+  hud(ms.length > 1 ? `已重置 ${ms.length} 个选区的图案位置` : '已重置图案位置与缩放');
+});
+
+/* 「图案填充」：结构分割完成后，把当前图案分别填进每个选区（各选区独立实例） */
+$('#btnPatternFillP')?.addEventListener('click', () => {
+  if (!Z.finalized || !Z.regions.length) { hud('请先完成鞋子结构分割，再填充图案'); return; }
+  const img = (S.refImg && (S.refImg.naturalWidth || S.refImg.width))
+    ? S.refImg : ((S.pats && S.pats[0] && S.pats[0].img) || null);
+  if (!img) { hud('请先上传图案图片，再点「图案填充」'); return; }
+  const name = img.__name || (S.pats && S.pats[0] && S.pats[0].name) || '图案';
+  const regions = Z.regions.filter((r) => r.bbox);
+  if (!regions.length) { hud('当前没有可用选区，请重新完成结构分割'); return; }
+  regions.forEach((r) => fillPatternRegion(r, img, name));
+  hud(`图案已填充到 ${regions.length} 个选区 · 各选区独立，可分别调整`);
 });
 
 /* ---------------- 拖拽填充 ---------------- */
@@ -1450,6 +1557,9 @@ function clearCanvas() {
 
   $('#empty').classList.remove('hide');
   $('#shoeMeta').textContent = '';
+  $('#shoeMetaR').textContent = '';
+  $('#shoeMetaP').textContent = '';
+  if (ACTIVE_PAGE === 'pattern') { S.refImg = null; try { applyPageRefThumb(null); } catch (_) {} }
   setShoePreview(null);                 // 清空时窗口预览图一并清掉
   $('#tip').classList.remove('on');
   const _cb = $('#curBox');
@@ -1880,16 +1990,25 @@ function genUnlocked() {
 }
 /* 具体卡在哪一步：锁定弹窗、状态行、点击提示共用同一份诊断，避免各处说法不一致 */
 function genBlockReason() {
-  if (!S.img) return '请先上传鞋图';
+  if (!S.img) return ACTIVE_PAGE === 'pattern' ? '请先上传鞋子款式图片' : '请先上传鞋图';
   if (!(S.imageId || S.lastDataUrl)) return '图片数据未就绪，请重新上传或稍候';
   const { n } = genUnlocked();
-  if (n === 0) return isRecolorWork() ? '请先用结构分割选区并给每个选区选好颜色/渐变' : '请先用结构分割选区并填入面料';
+  if (n === 0) {
+    if (isRecolorWork()) return '请先用结构分割选区并给每个选区选好颜色/渐变';
+    if (isPatternWork()) return '请先用结构分割选区并给每个选区填入图案';
+    return '请先用结构分割选区并填入面料';
+  }
   if (!Z.finalized && !usingDemoData()) {
     return `结构分割还没点「完成」（已填 ${n} 个选区），请回分割面板点「完成」`;
   }
   if (!stepsUnlocked()) {
-    const missing = Z.regions.filter((r) => isRecolorWork() ? !r.grad : !r.mat).length;
-    return `还有 ${missing} 个选区没${isRecolorWork() ? '选色' : '填面料'}，请填满后再生成`;
+    const missing = Z.regions.filter((r) => {
+      if (isRecolorWork()) return !r.grad;
+      if (isPatternWork()) return !(r.mat && r.mat.__pat);
+      return !(r.mat && !r.mat.__pat);
+    }).length;
+    const verb = isRecolorWork() ? '选色' : (isPatternWork() ? '填图案' : '填面料');
+    return `还有 ${missing} 个选区没${verb}，请填满后再生成`;
   }
   return '请检查上传图片与面料填充状态';
 }
@@ -1908,6 +2027,8 @@ function syncGenButtons() {
   setLock('#footGen', '生成成片（AI 重绘）');
   setLock('#footGenR', isRecolorWork() ? '按各选区颜色生成成片（AI 重绘）' : '生成成片（AI 重绘）');
   setLock('#btnEffectPreviewR', '生成色系替换大致效果图（本地快速合成，非 AI 成片）');
+  setLock('#footGenP', isPatternWork() ? '按各选区图案生成成片（AI 重绘）' : '生成成片（AI 重绘）');
+  setLock('#btnEffectPreviewP', '生成图案替换大致效果图（本地快速合成，非 AI 成片）');
   const tz = $('#toolZone');
   if (tz) tz.disabled = !S.img;
   syncFillProgress();
@@ -1971,8 +2092,11 @@ function stepsUnlocked() {
   if (Z.on) return false;                       // 结构分割未点「完成」
   if (usingDemoData()) return true;             // ?demo=1 老数据
   if (Z.regions.length) {
-    return Z.finalized && Z.regions.every((r) =>
-      isRecolorWork() ? !!r.grad : !!r.mat);
+    return Z.finalized && Z.regions.every((r) => {
+      if (isRecolorWork()) return !!r.grad;
+      if (isPatternWork()) return !!(r.mat && r.mat.__pat);
+      return !!(r.mat && !r.mat.__pat);
+    });
   }
   return false;
 }
@@ -2137,11 +2261,14 @@ const GA_MSGS = [
 const GEN = {
   original: { running: false, stage: null, quality: '2k', t0: 0, msgIdx: 0 },
   recolor:  { running: false, stage: null, quality: '2k', t0: 0, msgIdx: 0 },
+  pattern:  { running: false, stage: null, quality: '2k', t0: 0, msgIdx: 0 },
 };
 let gaTick = null;
 
 function genState(page) {
-  return GEN[page === 'recolor' ? 'recolor' : 'original'];
+  if (page === 'recolor') return GEN.recolor;
+  if (page === 'pattern') return GEN.pattern;
+  return GEN.original;
 }
 
 function gaSetMsg(t) {
@@ -2163,7 +2290,7 @@ function paintGenAnim() {
   const el = $('#genAnim');
   if (!el) return;
   const st = genState(ACTIVE_PAGE);
-  const anyRunning = GEN.original.running || GEN.recolor.running;
+  const anyRunning = GEN.original.running || GEN.recolor.running || GEN.pattern.running;
 
   if (!st.running) {
     el.classList.add('hide');
@@ -2216,7 +2343,7 @@ function genAnimStop(page) {
 
 /* 生成完成时用户已经切到另一页：结果只写回发起页的快照，不覆盖当前页画面 */
 function stashResultToPage(page, afterSrc, bases, title, info) {
-  if (page !== 'original' && page !== 'recolor') return;
+  if (page !== 'original' && page !== 'recolor' && page !== 'pattern') return;
   const snap = pageSnapshots[page] || {};
   snap.lastResult = afterSrc;
   snap.cmpAfter = afterSrc;
@@ -2234,11 +2361,14 @@ function stashResultToPage(page, afterSrc, bases, title, info) {
 async function doGenerate() {
   try { await waitPendingTiles(); } catch (_) {}   // 等临时面料无缝图就绪，再取小样/锚点
   /* 本次生成归属的板块：中途切页也不会把动画/进度/成片写到另一页 */
-  const owner = ACTIVE_PAGE === 'recolor' ? 'recolor' : 'original';
-  const ownerName = owner === 'recolor' ? '色系替换' : '面料填充';
+  const owner = ACTIVE_PAGE === 'recolor' ? 'recolor'
+    : (ACTIVE_PAGE === 'pattern' ? 'pattern' : 'original');
+  const ownerName = owner === 'recolor' ? '色系替换'
+    : (owner === 'pattern' ? '图案替换' : '面料填充');
   /* 原图必须现在取：等接口返回时画布可能已经切到另一页了 */
   const origUrl = (() => { try { return originalDataURL(); } catch (_) { return null; } })();
-  const colorMode = isRecolorWork();          // 色系替换 vs 面料替换：走两套组数据方案
+  const colorMode = isRecolorWork();          // 色系替换 vs 面料/图案替换：走两套组数据方案
+  const patternMode = isPatternWork();        // 图案替换：与面料共用平铺组，但后端提示词独立
   let groups = [];
   try { groups = colorMode ? buildColorGroups() : buildGroups(); }
   catch (err) {
@@ -2292,8 +2422,13 @@ async function doGenerate() {
       pbr_local: pbrLocalEnabled(),
       weight_direct: true,
       texture_lock: true,
+      intent_prompt: !colorMode && !patternMode && intentPromptEnabled(),  // 新写法：仅面料页，默认关
       color_mode: colorMode,        // 色系替换：走颜色专用提示词，不是面料材质方案
-      preview: filledPreviewDataURL(),
+      pattern_mode: patternMode,    // 图案替换：保留原材质，只替换印花/图案
+      // 图案页的目标锚点由服务端确定性渲染（server.py:_pattern_anchor_image）：
+      // 前端 canvas 的 ox/oy 是绝对像素、旋转绕左上角，与引擎语义不同，直传会错位；
+      // 且这张 2048² PNG 会让请求体多 8.2MB。其余板块仍传前端预览当视觉锚点。
+      preview: patternMode ? null : filledPreviewDataURL(),
     }, 540000);   // 9 分钟上限，略大于后端 8 分钟总预算
     if (!d.ok) throw new Error(d.msg || '生成失败');
     genAnimStop(owner);
@@ -2367,14 +2502,15 @@ async function doGenerate() {
           `${(x.name || '').replace('·色系', '')} 补 ${Math.round(x.ratio * 100)}%`).join('/')}`
       : '';
     const info = wd
-      ? `${g.model || ''} · ${g.size ? g.size.join('×') : ''} · ${(d.ms / 1000).toFixed(1)}s · 区域：${d.regions} · ${d.color_mode ? '色系重绘：色卡定颜色，原图光照定明暗，按各组原材质的色感（皮革/织物/毛皮/橡胶）分别渲染镜面与染料积色（非平涂覆盖）' : '权重直传：原图 + 原始面料 + 选区 + 数值直接给模型'}${ringNote}${tlNote}${mrNote}${cfNote}${crNote}${tfNote}${srNote}${acNote}${lockNote} · 拖动滑块对比`
+      ? `${g.model || ''} · ${g.size ? g.size.join('×') : ''} · ${(d.ms / 1000).toFixed(1)}s · 区域：${d.regions} · ${d.color_mode ? '色系重绘：色卡定颜色，原图光照定明暗，按各组原材质的色感（皮革/织物/毛皮/橡胶）分别渲染镜面与染料积色（非平涂覆盖）' : (d.pattern_mode ? '图案替换：原鞋材质/光影保持不变，只把选区内的印花换成目标图案，按缩放/旋转/明暗平铺（非换材质）' : '权重直传：原图 + 原始面料 + 选区 + 数值直接给模型')}${ringNote}${tlNote}${mrNote}${cfNote}${crNote}${tfNote}${srNote}${acNote}${lockNote} · 拖动滑块对比`
       : pbr
         ? `${g.model || ''} · ${g.size ? g.size.join('×') : ''} · ${(d.ms / 1000).toFixed(1)}s · 区域：${d.regions}${pbrNote}${exNote} · 无 AI、确定性可复现 · 拖动滑块对比`
         : two
           ? `${g.model || ''} · ${g.size ? g.size.join('×') : ''} · 共 ${(d.ms / 1000).toFixed(1)}s（选区精修 ${g.stage1_s || '?'}s + 整体升清 ${g.stage2_s || '?'}s）${exNote} · 光影保持贴图、目标结构锁定 · 拖动滑块对比`
           : `${g.model || ''} · ${g.size ? g.size.join('×') : ''} · ${(d.ms / 1000).toFixed(1)}s · 区域：${d.regions}${exNote} · 拖动中间的滑块对比`;
     showCompare(d.image, cmp,
-      wd ? (tl.enabled ? '成片 · 权重直传 + 纹理锁定' : '成片 · 权重直传（AI 自由）') : pbr ? '成片 · 本地 PBR 合成（无 AI）' : two ? '成片 · 结构精炼 + 精修 + 升清' : '成片 · AI 重绘完成',
+      patternMode ? '成片 · 图案替换（AI 重绘）'
+        : (wd ? (tl.enabled ? '成片 · 权重直传 + 纹理锁定' : '成片 · 权重直传（AI 自由）') : pbr ? '成片 · 本地 PBR 合成（无 AI）' : two ? '成片 · 结构精炼 + 精修 + 升清' : '成片 · AI 重绘完成'),
       info);
     pushWork(d.image, wd ? `直传成片 ${stamp()}` : pbr ? `PBR 成片 ${stamp()}` : `AI 成片 ${stamp()}`, `${g.model || (pbr ? 'PBR' : 'AI')} · ${g.size ? g.size.join('×') : ''}`);
     hud(`生成完成 · ${(d.ms / 1000).toFixed(1)}s · ${wd ? '权重直传' : pbr ? '本地PBR' : two ? '两阶段' : '单阶段'}${ex.enabled ? ' · 已精炼结构' : ''}`);
@@ -3097,6 +3233,10 @@ function setShoePreview(src) {
       box.classList.remove('has-img');
     }
   });
+  // 图案替换页的「鞋子款式图片」卡是 1:1 卡片（.ob-img），单独同步
+  if (ACTIVE_PAGE === 'pattern') {
+    try { window.patPageShowCard && window.patPageShowCard('cloth', src || null); } catch (_) {}
+  }
 }
 
 function clearRefImage() {
@@ -3114,7 +3254,8 @@ function clearRefImage() {
 /* 「我的作品」选择弹窗：给鞋图 / 参考图窗口挑一张作品 */
 let worksPickKind = 'shoe';
 function openWorksPick(kind) {
-  worksPickKind = kind === 'ref' ? 'ref' : 'shoe';
+  // ref=面料参考图 / shoe=鞋图 / patP=图案替换·图案卡 / clothP=图案替换·鞋子款式卡
+  worksPickKind = (kind === 'ref' || kind === 'patP' || kind === 'clothP') ? kind : 'shoe';
   renderWorksPick();
   const m = $('#worksPickModal');
   if (!m) return;
@@ -3155,6 +3296,11 @@ function renderWorksPick() {
         try {
           await loadRefFromSrc(src, String(w.name || '临时面料'));
         } catch (err) { hud('面料图处理失败：' + err.message); }
+      } else if (kind === 'patP' || kind === 'clothP') {
+        try {
+          await window.patPageSetImage(kind === 'patP' ? 'pat' : 'cloth', src, String(w.name || ''));
+          hud(`已从作品载入「${w.name || '图片'}」`);
+        } catch (err) { hud('图片载入失败：' + err.message); }
       } else {
         hud(`已从作品载入「${w.name}」`);
         await loadShoeFromSrc(src);
@@ -3171,7 +3317,10 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWorksPi
 
 /* 窗口 hover 三键：重新上传 / 我的作品 / 删除图片 */
 (function bindShoeBoxActions() {
-  const inputOf = { shoe: '#shoeInput', shoe2: '#shoeInput', ref: '#refInput' };
+  const inputOf = {
+    shoe: '#shoeInput', shoe2: '#shoeInput', ref: '#refInput',
+    shoeP: '#shoeInputP', shoe2P: '#shoeInputP', patP: '#patInputP',
+  };
   document.querySelectorAll('.sb-acts').forEach((bar) => {
     const kind = bar.dataset.sbFor;
     // 按钮条自己吃掉点击，避免冒泡到窗口（窗口点击 = 打开上传对话框）
@@ -3184,6 +3333,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWorksPi
         if (act === 'works') { openWorksPick(kind === 'ref' ? 'ref' : 'shoe'); return; }
         if (act === 'clear') {
           if (kind === 'ref') clearRefImage();
+          else if (kind === 'patP') clearPatternUpload();
           else clearCanvas();
         }
       });
@@ -5150,6 +5300,52 @@ function fillRegion(r, img, name, category) {
   return true;
 }
 
+/* 图案替换：把图案铺进选区。数据仍走 r.mat（复用平铺/缩放/旋转/明暗渲染），
+   但打上 __pat 标记，与面料填充的普通 mat 做硬隔离，两页的 mat 永不互相计数。 */
+function fillPatternRegion(r, img, name) {
+  if (!r || !img) return false;
+  uPush();
+  if (!r.bbox) {
+    const st = maskStats(r.mask);
+    r.bbox = st && st.bbox; r.areaPct = st ? st.area : 0;
+  }
+  if (!r.bbox) { hud('这个选区是空的'); return false; }
+  const b = r.bbox;
+  const w = Math.max(1, b[2] - b[0]), h = Math.max(1, b[3] - b[1]);
+  const short = Math.min(img.width, img.height);
+  const scale = clamp((Math.min(w, h) * 0.45) / short, 0.01, 12);
+  const tw = img.width * scale, th = img.height * scale;
+  r.mat = {
+    img, scale,
+    ox: b[0] + w / 2 - tw / 2,
+    oy: b[1] + h / 2 - th / 2,
+    rot: 0, opacity: 1, bright: 1, mode: 'repeat',
+    name: name || img.__name || '图案', category: '图案',
+    pack: '',
+    __pat: true,                 // 图案替换页专属标记（隔离墙）
+  };
+  r.grad = null;                 // 图案页只认图案，清掉任何跨页残留
+  renderRegionLayer(r);
+  const total = Z.regions.length;
+  const done = Z.regions.filter((x) => x.mat && x.mat.__pat).length;
+  hud(`已把图案填入「${r.nameC || '选区'}」← ${name || '图案'} · ${done}/${total}`);
+  const next = Z.regions.find((x) => !(x.mat && x.mat.__pat));
+  if (next) setActiveRegion(next);
+  zoneSyncPreview();
+  syncGenButtons();
+  syncCur();
+  startZoneAnts();
+  redraw();
+  if (done === total) {
+    // 全部填满后没有「下一个待填选区」了，必须把当前选区设为选中态，
+    // 否则 targets() 为空，缩放/旋转/明暗三根滑块会一直是禁用（值显示「—」）。
+    setActiveRegion(r);
+    syncCur();
+    hud(`全部 ${total} 个选区已填入图案 · 可继续调整缩放/旋转/透明度`);
+  }
+  return true;
+}
+
 function clearRegionMat(r) {
   if (!r || !r.mat) return;
   uPush();
@@ -5281,6 +5477,7 @@ function zoneEnter() {
   zoneSyncPreview();
   syncZoneBtns();
   syncPendingActive();
+  syncPatternFillBtn();
   startZoneAnts();
   redraw();
   hud('结构分割：悬停看结构虚线 · 单击替换当前选区 · Shift+单击新增一个选区（不同颜色）');
@@ -5302,6 +5499,7 @@ function zoneExit(clear, keepPinned) {
   else stopZoneAnts();
   syncEditBox();
   syncPendingActive();
+  syncPatternFillBtn();
   redraw();
 }
 
@@ -5378,7 +5576,8 @@ function finalizePointerDown(e) {
     setActiveRegion(null);
     clearRegionHover();
     redraw();
-    hud(isRecolorWork() ? '点虚线选区，再到色系库/主色窗选色即可应用' : '点虚线选区，再点待填充面料');
+    hud(isRecolorWork() ? '点虚线选区，再到色系库/主色窗选色即可应用'
+      : (isPatternWork() ? '点虚线选区，再点图案库里的图案即可填入' : '点虚线选区，再点待填充面料'));
     return;
   }
   // 待填充不再自动按顺序填充：点选区只做选中，款式由右侧待填充列表手动挑选
@@ -5391,9 +5590,13 @@ function finalizePointerDown(e) {
   }
   syncCur();
   redraw();
-  hud((S.pendingQueue || []).length
-    ? `已选中「${r.nameC || '选区'}」· 在右侧待填充里挑一款填进来（不会自动按顺序）`
-    : `已选中「${r.nameC || '选区'}」${r.mat ? ' · 拖拽移动图案 · 滚轮缩放' : ' · 点待填充面料填充'}`);
+  if (isPatternWork()) {
+    hud(`已选中「${r.nameC || '选区'}」${r.mat && r.mat.__pat ? ' · 拖拽移动图案 · 滚轮缩放' : ' · 点右侧图案库里的图案填入'}`);
+  } else {
+    hud((S.pendingQueue || []).length
+      ? `已选中「${r.nameC || '选区'}」· 在右侧待填充里挑一款填进来（不会自动按顺序）`
+      : `已选中「${r.nameC || '选区'}」${r.mat ? ' · 拖拽移动图案 · 滚轮缩放' : ' · 点待填充面料填充'}`);
+  }
 }
 
 function endRegionPress() {
@@ -5832,7 +6035,7 @@ function _urlToImg(url) {
 /* 上传过程中用户切到了别的页：把新图只写进「发起页」的快照，绝不碰当前页。
  * 新图 = 新坐标系，所以该页原有的分割/选区/填充按原流程一并作废。 */
 function stashShoeToPage(page, W, H, dataUrl, note) {
-  if (page !== 'original' && page !== 'recolor') return;
+  if (page !== 'original' && page !== 'recolor' && page !== 'pattern') return;
   const base = pageSnapshots[page] || {};
   pageSnapshots[page] = {
     ...base,
@@ -5868,6 +6071,7 @@ function capturePage() {
         rot: r.mat.rot, opacity: r.mat.opacity, bright: r.mat.bright,
         mode: r.mat.mode, name: r.mat.name, category: r.mat.category,
         pack: r.mat.pack,
+        pat: !!r.mat.__pat,
       };
     }
     return {
@@ -5916,7 +6120,7 @@ function capturePage() {
     },
     canvasUrl,
     hasImage: !!S.img,
-    shoeMeta: (ACTIVE_PAGE === 'recolor' ? $('#shoeMetaR') : $('#shoeMeta'))?.textContent || '',
+    shoeMeta: $(pageMetaSel())?.textContent || '',
     quality: getQuality(),
   };
 }
@@ -5942,8 +6146,12 @@ function pageMasksFrom(list) {
     };
   });
 }
-/* 参考图缩略图按当前页面各自的窗口刷新（面料填充用 canvas，#recolor 用 img） */
+/* 参考图缩略图按当前页面各自的窗口刷新（面料填充用 canvas，#recolor 用 img，图案页用 1:1 卡） */
 function applyPageRefThumb(url, img) {
+  if (ACTIVE_PAGE === 'pattern') {
+    try { window.patPageShowCard && window.patPageShowCard('pat', url || null); } catch (_) {}
+    return;
+  }
   if (ACTIVE_PAGE === 'recolor') {
     const box = $('#dropRefR');
     const thumb = box && box.querySelector('.sb-thumb');
@@ -6048,6 +6256,7 @@ async function restorePage(snap) {
           rot: d.mat.rot, opacity: d.mat.opacity, bright: d.mat.bright,
           mode: d.mat.mode, name: d.mat.name, category: d.mat.category,
           pack: d.mat.pack,
+          __pat: !!d.mat.pat,
         };
         if (r.bbox) { try { renderRegionLayer(r); } catch (_) {} }
       }
@@ -6084,7 +6293,7 @@ async function restorePage(snap) {
       try { ctx.clearRect(0, 0, S.W, S.H); ctx.drawImage(shoeImg, 0, 0); } catch (_) {}
     }
   }
-  const metaSel = ACTIVE_PAGE === 'recolor' ? '#shoeMetaR' : '#shoeMeta';
+  const metaSel = pageMetaSel();
   const meta = $(metaSel); if (meta) meta.textContent = snap.shoeMeta || '';
   // 结果弹窗（含对比状态）也按页隔离，不把另一页的生成结果带过来
   if (snap.resultVisible && snap.lastResult) {
@@ -6104,7 +6313,7 @@ async function restorePage(snap) {
   S.cmpIdx = snap.cmpIdx || 0;
   S.cmpPos = snap.cmpPos == null ? 50 : snap.cmpPos;
   if (snap.quality) {
-    const qbox = $(ACTIVE_PAGE === 'recolor' ? '#genQualityR' : '#genQuality');
+    const qbox = $(pageQualitySel());
     if (qbox) qbox.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.q === snap.quality);
     });
@@ -6120,23 +6329,28 @@ let pageSwitching = false;
 async function switchPage(target) {
   if (pageSwitching) return;                 // 恢复是异步的，连点必须排队等上一次完成
   if (target === ACTIVE_PAGE) return;
-  if (target !== 'original' && target !== 'recolor') return;
+  if (target !== 'original' && target !== 'recolor' && target !== 'pattern') return;
   if (S.busy) { hud('图片处理中，请稍后再切换'); return; }
   pageSwitching = true;
   try {
     const from = ACTIVE_PAGE;
-    const isRecolor = target === 'recolor';
-    /* 两个板块完全分开：先把当前页的上传图 / 分割 / 选区 / 填充 / 结果整体存快照，
+    /* 三个板块完全分开：先把当前页的上传图 / 分割 / 选区 / 填充 / 结果整体存快照，
        再切到目标页并恢复目标页自己的快照。目标页尚未使用过 → 空白，不继承另一页任何内容。 */
     try { pageSnapshots[from] = capturePage(); } catch (e) { console.warn('[switchPage] 保存页面快照失败', e); }
     ACTIVE_PAGE = target;
-    $('#pageOriginal').classList.toggle('hide', isRecolor);
-    $('#pageRecolor').classList.toggle('hide', !isRecolor);
-    document.querySelectorAll('#pageTabs button, #pageTabsRecolor button').forEach((b) => {
+    $('#pageOriginal').classList.toggle('hide', target !== 'original');
+    $('#pageRecolor').classList.toggle('hide', target !== 'recolor');
+    $('#pagePattern').classList.toggle('hide', target !== 'pattern');
+    document.querySelectorAll('#pageTabs button, #pageTabsRecolor button, #pageTabsPattern button').forEach((b) => {
       b.classList.toggle('on', b.dataset.page === target);
     });
-    hud(isRecolor ? '色系替换页面（独立画布）' : '面料填充页面（独立画布）');
+    hud(target === 'recolor' ? '色系替换页面（独立画布）'
+      : (target === 'pattern' ? '图案替换页面（独立画布）' : '面料填充页面（独立画布）'));
     try { await restorePage(pageSnapshots[target]); } catch (e) { console.warn('[switchPage] 恢复页面快照失败', e); }
+    try {
+      const big = $('#empty .big');
+      if (big) big.textContent = target === 'pattern' ? '拖入鞋子款式图开始' : '拖入鞋图开始';
+    } catch (_) {}
     try { syncZoneBtns(); } catch (_) {}
   } finally {
     pageSwitching = false;
@@ -6144,14 +6358,20 @@ async function switchPage(target) {
 }
 
 /* 页面切换按钮 */
-document.querySelectorAll('#pageTabs button, #pageTabsRecolor button').forEach((b) => {
+document.querySelectorAll('#pageTabs button, #pageTabsRecolor button, #pageTabsPattern button').forEach((b) => {
   b.addEventListener('click', () => switchPage(b.dataset.page));
 });
 
-/* 色系页独立画质按钮 */
+/* 色系 / 图案页独立画质按钮 */
 document.querySelectorAll('#genQualityR button').forEach((b) => {
   b.addEventListener('click', () => {
     document.querySelectorAll('#genQualityR button').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+  });
+});
+document.querySelectorAll('#genQualityP button').forEach((b) => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#genQualityP button').forEach((x) => x.classList.remove('on'));
     b.classList.add('on');
   });
 });
@@ -6159,7 +6379,7 @@ document.querySelectorAll('#genQualityR button').forEach((b) => {
 /* getQuality：按当前页面读对应控件 */
 const _origGetQuality = (typeof getQuality === 'function') ? getQuality : null;
 getQuality = function () {
-  const box = ACTIVE_PAGE === 'recolor' ? $('#genQualityR') : $('#genQuality');
+  const box = $(pageQualitySel());
   if (box) {
     const on = box.querySelector('button.on');
     if (on && on.dataset.q) return on.dataset.q;
@@ -6171,7 +6391,7 @@ getQuality = function () {
 async function loadRecolorShoe(src, isMulti) {
   if (!src) return;
   await loadShoeFromSrc(src);
-  const p = ACTIVE_PAGE === 'recolor' ? '#shoeMetaR' : '#shoeMeta';
+  const p = pageMetaSel();
   const el = $(p); if (el) el.textContent = `${S.W}×${S.H}`;
 }
 /* 色系页参考图：只作为取色源，独立存 S.refImg + 缩略图，不进面料待选队列 */
@@ -6276,6 +6496,613 @@ $('#footClearR')?.addEventListener('click', () => {
       hud('已将作品加载为色系替换底图');
     }
   }, true);
+})();
+
+/* ================================================================
+   图案替换页：独立板块（上传鞋图 / 图案库 / 图案调整 / 预览 / 生成）
+   —— 与面料填充、色系替换共用画布交互，但数据、缓存、生图链路全隔离。
+   ================================================================ */
+(function initPatternPage() {
+  const page = $('#pagePattern');
+  if (!page) return;
+
+  /* ---------- 鞋图上传（单图 / 多图） ---------- */
+  async function loadPatternShoe(src) {
+    if (!src) return;
+    await loadShoeFromSrc(src);
+    const el = $('#shoeMetaP'); if (el) el.textContent = `${S.W}×${S.H}`;
+  }
+  function bindPatternShoePick(boxSel, inputSel, btnSel) {
+    const box = $(boxSel), input = $(inputSel), btn = $(btnSel);
+    if (!box || !input) return;
+    const load = async (src) => {
+      try { await loadPatternShoe(src); }
+      catch (err) { hud('载入失败：' + (err.message || err)); }
+    };
+    box.addEventListener('click', (e) => { if (e.target === btn) return; input.click(); });
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
+    ['dragenter', 'dragover'].forEach((ev) => box.addEventListener(ev, (e) => {
+      e.preventDefault(); box.classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach((ev) => box.addEventListener(ev, (e) => {
+      e.preventDefault(); box.classList.remove('over');
+    }));
+    box.addEventListener('drop', async (e) => {
+      const dt = e.dataTransfer;
+      const f = firstDroppedFile(dt);
+      if (f && isImageFile(f)) { await load(await readAsDataUrl(f)); return; }
+      const url = pickDragUrl(dt);
+      if (url) { await load(url); return; }
+      hud('没有识别到图片文件，请从资源管理器把图片拖进来，或点击窗口选择文件');
+    });
+    input.addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f || !isImageFile(f)) return;
+      await load(await readAsDataUrl(f));
+    });
+  }
+  /* 上传卡改为「鞋子款式图片 + 图案图片」两张 1:1 卡（左鞋右图案）：
+     点击 / 拖拽 / 从作品选择 / 示例图片 / 删除 / 剪裁统一由卡片自己处理，
+     不再使用旧的单图-多图模式与 .sb-thumb 缩略图。 */
+
+  /* ---------- 示例图：图案示例图（点一下 = 填入图案卡 + 按原逻辑填当前选区） ---------- */
+  function renderPatGrid() {
+    const g = $('#patGrid');
+    if (!g) return;
+    g.innerHTML = '';
+    const list = (S.patSamples && S.patSamples.length) ? S.patSamples : (S.pats || []);
+    list.slice(0, 4).forEach((pat) => {
+      const d = document.createElement('div');
+      d.className = 'ob-thumb';
+      d.title = pat.category && !String(pat.name).startsWith(pat.category)
+        ? `${pat.category} · ${pat.name}` : pat.name;
+      const im = document.createElement('img');
+      im.src = pat.img.src || pat.img.toDataURL();
+      im.alt = pat.name || '';
+      d.appendChild(im);
+      d.addEventListener('click', async () => {
+        try { await setCardImage('pat', im.src, pat.name); } catch (_) {}
+        applyPattern(pat);
+      });
+      g.appendChild(d);
+    });
+  }
+  function applyPattern(pat) {
+    if (!pat || !pat.img) return;
+    if (!Z.finalized) {
+      hud('请先完成结构分割，再点选区填图案');
+      return;
+    }
+    const r = Z.active || (Z.regions.length === 1 ? Z.regions[0] : null);
+    if (!r || !r.bbox) {
+      hud('请先在画布上点选一个选区，再点图案填入');
+      return;
+    }
+    fillPatternRegion(r, pat.img, pat.name);
+  }
+  function addPattern(img, name) {
+    const pat = { img, name: name || img.__name || '图案', category: '自定义' };
+    S.pats.unshift(pat);
+    renderPatGrid();
+    return pat;
+  }
+  function loadPatternFromSrc(src, name, applyNow) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        img.__name = name || '图案';
+        const pat = addPattern(img, name);
+        // 同时作为本页「图案图片」卡的预览（只写图案页，绝不碰其他页）
+        if (ACTIVE_PAGE === 'pattern') {
+          S.refImg = img;
+          try { showCard('pat', src); } catch (_) {}
+        }
+        if (applyNow !== false && ACTIVE_PAGE === 'pattern') applyPattern(pat);
+        res(pat);
+      };
+      img.onerror = () => rej(new Error('图案格式不受支持'));
+      img.src = src;
+    });
+  }
+  function loadPatternFile(file) {
+    if (!file) return Promise.resolve(null);
+    if (!isImageFile(file)) { hud(`「${file.name || '未知文件'}」不是图片，已跳过`); return Promise.resolve(null); }
+    const name = String(file.name || '图案').replace(/\.[^.]+$/, '').slice(0, 24) || '图案';
+    return readAsDataUrl(file)
+      .then((src) => loadPatternFromSrc(src, name))
+      .catch(() => { hud(`「${file.name || '文件'}」读取失败，请另存为 JPG/PNG 再试`); return null; });
+  }
+
+  /* ---------- 上传卡：鞋子款式图片（左） / 图案图片（右）（1:1 卡） ---------- */
+  const CARDS = {
+    cloth: { box: $('#dropShoeP'), input: $('#shoeInputP'), cn: '鞋子款式' },
+    pat: { box: $('#dropPatP'), input: $('#patInputP'), cn: '图案' },
+  };
+  const cardSrc = { pat: null, cloth: null };
+  const CLOTH_SAMPLES = [
+    { src: 'onbody/shoe-1.png', name: 'D&G 粉色爱心滑板鞋' },
+    { src: 'onbody/shoe-2.png', name: 'Kate Spade 美乐蒂滑板鞋' },
+    { src: 'onbody/shoe-3.png', name: 'NUOSMIQ 浅蓝德训鞋' },
+    { src: 'onbody/shoe-4.png', name: 'KENZO 牛仔德训鞋' },
+    { src: 'onbody/shoe-5.png', name: 'Via Marte 米白小白鞋' },
+    { src: 'onbody/shoe-6.png', name: 'Kate Spade 米奇小白鞋' },
+    { src: 'onbody/shoe-7.png', name: 'Buffalo 豹纹潮鞋' },
+  ];
+  const imgFromSrc = (src) => new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('图片读取失败'));
+    i.src = src;
+  });
+
+  function cardOf(kind) {
+    const c = CARDS[kind];
+    return c && c.box ? c.box.closest('.ob-card') : null;
+  }
+  function showCard(kind, src) {
+    const card = cardOf(kind);
+    if (!card) return;
+    const drop = card.querySelector('.ob-drop');
+    const box = card.querySelector('.ob-img');
+    const im = box && box.querySelector('img');
+    cardSrc[kind] = src || null;
+    if (src) {
+      if (im) im.src = src;
+      drop.classList.add('hide');
+      box.classList.remove('hide');
+    } else {
+      if (im) im.removeAttribute('src');
+      if (box) { box.classList.add('hide'); box.classList.remove('show-ops'); }
+      drop.classList.remove('hide');
+    }
+    // 只有鞋子款式 + 图案两张卡都就位时才隐藏示例图；只上传其中一张（包括只上传图案）保持原样。
+    // 删除任意一张图片 / 清空时恢复显示。所有入口（上传、拖拽、作品、示例图）都走 showCard。
+    const samplesWrap = $('#patternSamplesWrap');
+    if (samplesWrap) samplesWrap.classList.toggle('hide', !!(cardSrc.pat && cardSrc.cloth));
+    renderCrops();
+  }
+  window.patPageShowCard = showCard;
+
+  function renderCrops() {
+    const wrap = $('#obCrops');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    ['pat', 'cloth'].forEach((k) => {
+      if (!cardSrc[k]) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ob-crop-btn';
+      b.dataset.obCrop = k;
+      b.innerHTML = '<svg class="ob-ico" style="width:14px;height:14px"><use href="#obIcoCrop"/></svg>剪裁图片(非必选)';
+      wrap.appendChild(b);
+    });
+  }
+
+  /* 统一入口：图案卡只记录图案；鞋子款式卡同时进画布（主图） */
+  function setCardImage(kind, src, name) {
+    return new Promise((res, rej) => {
+      const probe = new Image();
+      probe.onload = async () => {
+        showCard(kind, src);
+        if (kind === 'pat') {
+          probe.__name = name || '图案';
+          S.refImg = probe;
+          res({ src, name });
+          return;
+        }
+        try { await loadPatternShoe(src); res({ src, name }); }
+        catch (e) { rej(e); }
+      };
+      probe.onerror = () => rej(new Error('图片格式不受支持'));
+      probe.src = src;
+    });
+  }
+  window.patPageSetImage = setCardImage;
+
+  Object.keys(CARDS).forEach((kind) => {
+    const { box, input, cn } = CARDS[kind];
+    if (!box || !input) return;
+
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('.ob-work-btn')) return;
+      input.click();
+    });
+    box.querySelector('.ob-work-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openWorksPick(kind === 'pat' ? 'patP' : 'clothP');
+    });
+
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      input.value = '';
+      if (!f) return;
+      if (!isImageFile(f)) { hud('请选择图片文件（jpg / png）'); return; }
+      try {
+        if (kind === 'pat') {
+          await loadPatternFile(f);       // 入图案库 + 设 S.refImg + 填当前选区
+        } else {
+          const src = await readAsDataUrl(f);
+          await setCardImage('cloth', src, String(f.name || '').replace(/\.[^.]+$/, '').slice(0, 24));
+        }
+        hud(`已上传${cn}图片`);
+      } catch (err) {
+        hud(`${cn}图片读取失败：${err.message}`);
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => box.addEventListener(ev, (e) => {
+      e.preventDefault();
+      box.classList.add('over');
+    }));
+    ['dragleave', 'dragend'].forEach((ev) => box.addEventListener(ev, () => box.classList.remove('over')));
+    box.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      box.classList.remove('over');
+      const f = firstDroppedFile(e.dataTransfer);
+      if (!f) { hud('请拖入一张图片'); return; }
+      if (!isImageFile(f)) { hud('请拖入图片文件（jpg / png）'); return; }
+      try {
+        if (kind === 'pat') {
+          await loadPatternFile(f);
+        } else {
+          const src = await readAsDataUrl(f);
+          await setCardImage('cloth', src, String(f.name || '').replace(/\.[^.]+$/, '').slice(0, 24));
+        }
+        hud(`已上传${cn}图片`);
+      } catch (err) {
+        hud(`${cn}图片读取失败：${err.message}`);
+      }
+    });
+  });
+
+  /* 悬浮操作：重新上传 / 我的作品 / 示例图片 / 删除图片 / 剪裁图片 */
+  document.querySelectorAll('#pagePattern .ob-ops [data-ob-act]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const card = btn.closest('.ob-card');
+      const kind = card && card.dataset.obKind;
+      if (!kind) return;
+      const act = btn.dataset.obAct;
+      if (act === 'reup') { CARDS[kind].input.click(); return; }
+      if (act === 'works') { openWorksPick(kind === 'pat' ? 'patP' : 'clothP'); return; }
+      if (act === 'sample') { openSampleModal(kind); return; }
+      if (act === 'crop') { openCrop(kind); return; }
+      if (act === 'del') {
+        if (kind === 'pat') {
+          S.refImg = null;
+          showCard('pat', null);
+          hud('已删除图案图片');
+        } else {
+          showCard('cloth', null);
+          if (S.img || (Z.regions && Z.regions.length)) clearCanvas();
+          hud('已删除鞋子款式图片');
+        }
+      }
+    });
+  });
+
+  $('#obCrops')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ob-crop]');
+    if (b) openCrop(b.dataset.obCrop);
+  });
+
+  /* ---------- 示例图：鞋子款式示例图 ---------- */
+  function renderClothGrid() {
+    const g = $('#obGridCloth');
+    if (!g) return;
+    g.innerHTML = '';
+    CLOTH_SAMPLES.slice(0, 4).forEach((it) => {
+      const d = document.createElement('div');
+      d.className = 'ob-thumb';
+      d.title = it.name;
+      const im = document.createElement('img');
+      im.src = it.src;
+      im.alt = it.name;
+      d.appendChild(im);
+      d.addEventListener('click', async () => {
+        try {
+          await setCardImage('cloth', it.src, it.name);
+          hud(`已载入示例图「${it.name}」`);
+        } catch (err) { hud('示例图载入失败：' + err.message); }
+      });
+      g.appendChild(d);
+    });
+  }
+
+  /* ---------- 更多示例图弹窗 ---------- */
+  const sm = $('#obSampleModal');
+  let sampleTarget = 'pat', samplePick = null;
+  function sampleList(kind) {
+    if (kind === 'pat') {
+      return (S.patSamples || []).map((p) => ({
+        src: p.img.src || p.img.toDataURL(), name: p.name, pat: p,
+      }));
+    }
+    return CLOTH_SAMPLES;
+  }
+  function openSampleModal(kind) {
+    if (!sm) return;
+    sampleTarget = kind;
+    samplePick = null;
+    const grid = $('#obSampleGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    sampleList(kind).forEach((it) => {
+      const c = document.createElement('div');
+      c.className = 'ob-mcell';
+      const im = document.createElement('img');
+      im.src = it.src;
+      im.alt = it.name || '';
+      c.appendChild(im);
+      c.addEventListener('click', () => {
+        grid.querySelectorAll('.ob-mcell').forEach((x) => x.classList.remove('on'));
+        c.classList.add('on');
+        samplePick = it;
+      });
+      grid.appendChild(c);
+    });
+    const t = $('#obSampleTitle');
+    if (t) t.textContent = kind === 'pat' ? '图案示例图片' : '鞋子款式示例图片';
+    const h = $('#obSampleHint');
+    if (h) h.textContent = '请选择您满意的示例图片';
+    sm.classList.remove('hide');
+    requestAnimationFrame(() => requestAnimationFrame(() => sm.classList.add('show')));
+  }
+  function closeSampleModal() {
+    if (!sm || sm.classList.contains('hide')) return;
+    sm.classList.remove('show');
+    setTimeout(() => sm.classList.add('hide'), 200);
+  }
+  // 「更多示例图」按钮（图案 / 鞋子款式各一个）
+  document.querySelectorAll('#pagePattern [data-ob-more]').forEach((b) => {
+    b.addEventListener('click', () => openSampleModal(b.dataset.obMore));
+  });
+  $('#obSampleClose')?.addEventListener('click', closeSampleModal);
+  $('#obSampleCancel')?.addEventListener('click', closeSampleModal);
+  sm?.addEventListener('click', (e) => { if (e.target === sm) closeSampleModal(); });
+  $('#obSampleOk')?.addEventListener('click', async () => {
+    if (!samplePick) { hud('请先选择一张示例图'); return; }
+    const kind = sampleTarget;
+    const it = samplePick;
+    closeSampleModal();
+    try {
+      await setCardImage(kind, it.src, it.name);
+      if (kind === 'pat') {
+        const pat = it.pat || { img: await imgFromSrc(it.src), name: it.name };
+        applyPattern(pat);
+      }
+      hud(`已载入示例图「${it.name}」`);
+    } catch (err) { hud('示例图载入失败：' + err.message); }
+  });
+
+  /* ---------- 方形裁切 ---------- */
+  const cm = $('#obCropModal');
+  const stage = $('#obCropStage');
+  const cimg = $('#obCropImg');
+  const zoomEl = $('#obCropZoom');
+  let cropState = null;
+
+  function openCrop(kind) {
+    if (!cardSrc[kind] || !cm || !stage || !cimg) return;
+    cropState = { kind, src: cardSrc[kind], zoom: 1, x: 0, y: 0, base: 1 };
+    zoomEl.value = 1;
+    cimg.onload = () => layoutCrop(true);
+    cimg.src = cardSrc[kind];
+    cm.classList.remove('hide');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      cm.classList.add('show');
+      layoutCrop(true);
+    }));
+  }
+  function closeCrop() {
+    if (!cm || cm.classList.contains('hide')) return;
+    cm.classList.remove('show');
+    setTimeout(() => cm.classList.add('hide'), 200);
+    cropState = null;
+  }
+  function layoutCrop(reset) {
+    const c = cropState;
+    if (!c || !cimg.naturalWidth || !stage) return;
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    c.base = Math.max(sw / cimg.naturalWidth, sh / cimg.naturalHeight);
+    if (reset) {
+      c.x = (sw - cimg.naturalWidth * c.base) / 2;
+      c.y = (sh - cimg.naturalHeight * c.base) / 2;
+    }
+    clampCrop();
+    drawCrop();
+  }
+  function clampCrop() {
+    const c = cropState;
+    if (!c || !stage) return;
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    const s = c.base * c.zoom;
+    const w = cimg.naturalWidth * s, h = cimg.naturalHeight * s;
+    c.x = Math.min(0, Math.max(sw - w, c.x));
+    c.y = Math.min(0, Math.max(sh - h, c.y));
+  }
+  function drawCrop() {
+    const c = cropState;
+    if (!c) return;
+    const s = c.base * c.zoom;
+    cimg.style.width = cimg.naturalWidth + 'px';
+    cimg.style.height = cimg.naturalHeight + 'px';
+    cimg.style.transformOrigin = '0 0';
+    cimg.style.transform = `translate(${c.x}px,${c.y}px) scale(${s})`;
+  }
+  function applyCropZoom(z) {
+    const c = cropState;
+    if (!c || !stage) return;
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    const oldS = c.base * c.zoom;
+    const newS = c.base * z;
+    const cx = sw / 2, cy = sh / 2;
+    c.x = cx - (cx - c.x) * (newS / oldS);
+    c.y = cy - (cy - c.y) * (newS / oldS);
+    c.zoom = z;
+    clampCrop();
+    drawCrop();
+  }
+  let cropDrag = null;
+  stage?.addEventListener('pointerdown', (e) => {
+    if (!cropState) return;
+    cropDrag = { px: e.clientX, py: e.clientY, x: cropState.x, y: cropState.y };
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage?.addEventListener('pointermove', (e) => {
+    if (!cropDrag || !cropState) return;
+    cropState.x = cropDrag.x + (e.clientX - cropDrag.px);
+    cropState.y = cropDrag.y + (e.clientY - cropDrag.py);
+    clampCrop();
+    drawCrop();
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => stage?.addEventListener(ev, (e) => {
+    cropDrag = null;
+    stage.classList.remove('dragging');
+    try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+  }));
+  stage?.addEventListener('wheel', (e) => {
+    if (!cropState) return;
+    e.preventDefault();
+    const next = Math.min(3, Math.max(1, cropState.zoom - e.deltaY * 0.0015));
+    zoomEl.value = next;
+    applyCropZoom(next);
+  }, { passive: false });
+  zoomEl?.addEventListener('input', () => applyCropZoom(parseFloat(zoomEl.value) || 1));
+  $('#obCropClose')?.addEventListener('click', closeCrop);
+  $('#obCropCancel')?.addEventListener('click', closeCrop);
+  cm?.addEventListener('click', (e) => { if (e.target === cm) closeCrop(); });
+  $('#obCropOk')?.addEventListener('click', async () => {
+    const c = cropState;
+    if (!c || !stage) return;
+    const sw = stage.clientWidth;
+    const s = c.base * c.zoom;
+    const sx = -c.x / s, sy = -c.y / s;
+    const size = sw / s;
+    const kind = c.kind;
+    try {
+      const im = await imgFromSrc(c.src);
+      const out = 1024;
+      const cv2 = document.createElement('canvas');
+      cv2.width = out; cv2.height = out;
+      const g = cv2.getContext('2d');
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, sx, sy, size, size, 0, 0, out, out);
+      const url = cv2.toDataURL('image/png');
+      closeCrop();
+      await setCardImage(kind, url, '裁切图');
+      hud('已应用方形裁切');
+    } catch (err) {
+      hud('裁切失败：' + err.message);
+    }
+  });
+
+  // 「上传图案」隐藏输入（保留旧入口：多选批量入图案库）
+  const patUpload = $('#patUploadP');
+  patUpload?.addEventListener('change', async (e) => {
+    const fs = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!fs.length) return;
+    for (const f of fs) await loadPatternFile(f);
+  });
+
+  function clearPatternUpload() {
+    S.refImg = null;
+    showCard('pat', null);
+    hud('已删除图案图片');
+  }
+  // 供通用的上传窗口按钮条（bindShoeBoxActions）调用
+  window.clearPatternUpload = clearPatternUpload;
+
+  // 图案示例图索引（存到 S.patSamples，上传的自定义图案不会混进示例区）
+  (async () => {
+    try {
+      const idx = await (await fetch('patterns/index.json', { cache: 'no-store' })).json();
+      const list = idx.map((it) => {
+        const img = new Image();
+        img.src = 'patterns/' + encodeURIComponent(it.file);
+        img.__name = it.name || '';
+        return { img, name: it.name || '', category: it.category || '' };
+      });
+      S.patSamples = list;
+      S.pats = (S.pats || []).concat(list);
+      renderPatGrid();
+      await Promise.all(list.map((p) => new Promise((res) => {
+        if (p.img.complete && p.img.naturalWidth) return res();
+        p.img.onload = res; p.img.onerror = res;
+      })));
+      hud(`示例图 · 图案 ${list.length} 款 · 鞋子款式 ${CLOTH_SAMPLES.length} 款`);
+    } catch (e) {
+      console.warn('图案示例图加载失败', e);
+      hud('图案示例图加载失败：' + (e.message || e));
+    }
+  })();
+  renderClothGrid();
+
+  /* ---------- 生成 / 清空 ---------- */
+  $('#footGenP')?.addEventListener('click', requestGenerate);
+  $('#footClearP')?.addEventListener('click', () => {
+    const had = !!(S.img || (Z.regions && Z.regions.length) || cardSrc.pat || cardSrc.cloth);
+    if (!had) { hud('画布本来就是空的'); return; }
+    if (S.img || (Z.regions && Z.regions.length)) clearCanvas();
+    S.refImg = null;
+    showCard('pat', null);
+    showCard('cloth', null);
+    const el = $('#shoeMetaP'); if (el) el.textContent = '';
+    hud('图案替换页面已清空');
+  });
+
+  /* ---------- 效果图预览（本地合成，不是 AI 成片） ---------- */
+  $('#btnEffectPreviewP')?.addEventListener('click', async () => {
+    const { on } = genUnlocked();
+    if (!on) {
+      const why = genBlockReason();
+      hud('无法预览：' + why);
+      genLockedDialog(why);
+      return;
+    }
+    if (fillAllMaskHoles(Z.regions)) redraw();
+    const groups = buildGroups();
+    if (!groups.length) { hud('没有可预览的图案选区'); return; }
+    const btn = $('#btnEffectPreviewP');
+    busy(true, '图案预览合成中…');
+    if (btn) { btn.classList.add('is-busy'); btn.textContent = '生成预览中…'; }
+    hud('正在生成图案替换效果图预览…');
+    try {
+      // 与「成片锚点」同一套物理引擎（server.py: api_pattern_preview）：
+      // 预览 = 送模型的 TARGET = AI 要照抄的那张，三者同源，预览才可信。
+      // 旧实现走 /api/render（面料 PBR 路径），平铺几何与旋转枢轴都和图案引擎不同，
+      // 会出现「预览一个样、成片一个样」。
+      const d = await postJSONWithBaseRetry('/api/pattern_preview', {
+        module: 'pattern',
+        image_id: S.imageId,
+        base: S.imageId ? null : S.lastDataUrl,
+        groups,
+        preview_max_side: 1400,
+      }, 120000);
+      if (!d || d.ok === false || !d.image) throw new Error((d && d.msg) || '后端未返回预览图');
+      showCompare(d.image, [{ label: '原图', src: originalDataURL() }],
+        '图案替换预览（与成片锚点同源）',
+        `${d.width || S.W}×${d.height || S.H} · ${groups.length} 组图案 · ${d.ms || 0}ms · 确定性物理渲染，非 AI 成片`);
+      hud('效果图预览已生成 · ' + (d.ms || 0) + 'ms · 非 AI 成片');
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      hud('预览失败：' + msg);
+      segFail('效果图预览失败', msg, {
+        title: '预览失败', retryLabel: '重试预览',
+        onRetry: () => { clearFail(); $('#btnEffectPreviewP')?.click(); },
+      });
+    } finally {
+      busy(false);
+      if (btn) { btn.classList.remove('is-busy'); btn.textContent = '效果图预览'; }
+    }
+  });
+
+  // 初始化：确保图案库/画质/按钮状态都按本页口径刷新
+  renderPatGrid();
 })();
 
 /* ================================================================
@@ -10144,3 +10971,4 @@ $('#footClearR')?.addEventListener('click', () => {
   syncPickDock();
   loadData();
 })();
+

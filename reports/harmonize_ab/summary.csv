@@ -1,0 +1,5 @@
+tag,pack,paint_raw_new,paint_final_new,paint_old,ab_sep,dE_p90_new,dE_p90_old,fine_new,coarse_new,seam_lp_new,wall_clock_s,upstream_path,prompt_chars,n_images
+f01,leather_lychee_brown,0.5108,0.4911,0.2873,24.54,31.85,33.38,0.6381,0.8531,0.7854,44.78,flow,1165,3
+f03,mesh_white,0.7998,0.7737,0.3487,13.86,51.2,71.19,0.9089,0.9979,0.7647,36.56,flow,1165,3
+f06,leather_lychee_brown,0.9793,0.9665,0.8603,27.02,11.43,26.7,1.3332,0.9275,0.9584,47.25,flow,1165,3
+f08,suede_quilt,0.9756,0.833,0.5252,19.55,27.45,27.56,1.7151,1.0878,0.6111,39.92,flow,1165,3

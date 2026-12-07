@@ -1,0 +1,5 @@
+tag,pack,paint_before,paint_v2,dE_p90_before,dE_p90_v2,fine_before,fine_v2,coarse_before,coarse_v2,seam_lp_before,seam_lp_v2
+f01,leather_lychee_brown,0.4911,0.9044,31.85,19.11,0.6381,0.515,0.8531,0.787,0.7854,0.814
+f03,mesh_white,0.7737,0.8775,51.2,55.7,0.9089,1.3078,0.9979,1.1026,0.7647,0.829
+f06,leather_lychee_brown,0.9665,0.9678,11.43,12.0,1.3332,1.6651,0.9275,0.8893,0.9584,0.9524
+f08,suede_quilt,0.833,0.7898,27.45,28.54,1.7151,1.9162,1.0878,1.0562,0.6111,0.5524

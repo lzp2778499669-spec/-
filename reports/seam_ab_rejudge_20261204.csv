@@ -1,0 +1,9 @@
+metric,config,median_delta,over_2sigma,sign_same,n,sign_p
+seam_b12lp,bake_off,0.0119,否,2,4,1.0
+seam_b12lp,ring_off,-0.0738,否,3,4,0.625
+seam_b12lp,texture_off,-0.0265,否,2,4,1.0
+seam_b12lp,pbr_off,0.0007,否,2,4,1.0
+detail,bake_off,-0.0031,否,,4,
+detail,ring_off,-0.0563,否,,4,
+detail,texture_off,-0.0089,否,,4,
+detail,pbr_off,-0.447,是,,4,
