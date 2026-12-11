@@ -571,8 +571,14 @@ def refine_groups(base_bytes: bytes, groups: list, size_wh: tuple):
                 log(f"组{gi} 几乎不在任何材质结构内(ratio={ratio:.2f})，跳过结构约束")
                 continue
             family = FAMILY.get(kind, {kind})
+            # 2026-12-10 13:5x 用户：前端预览里白色网布鞋头/侧面网眼/领口网布保持原样。
+            # 选区以皮面等非 mesh 材质为主时，mesh 不再算「可覆盖」，按遮挡结构排除；
+            # 只有用户选区本身以 mesh 为主（kind=='mesh'）时才允许覆盖网布。
+            _mesh_exclude = (kind != "mesh" and "mesh" in mats)
             allowed = np.zeros((H, W), dtype=bool)
             for k in family:
+                if _mesh_exclude and k == "mesh":
+                    continue
                 if k in mats:
                     allowed |= mats[k]
             # 用户框里同时压住网面和皮片时，**不能只留占多数的那一类**：
@@ -581,6 +587,8 @@ def refine_groups(base_bytes: bytes, groups: list, size_wh: tuple):
             # 出现的所有「可覆盖结构」都放行，交给 partmodel 按件拆分，
             # 各自算角度与 3D；中底/外底/鞋带/内衬仍然严格排除。
             for k in COVERABLE:
+                if _mesh_exclude and k == "mesh":
+                    continue
                 if k in mats and int((gm & mats[k]).sum()) > 0:
                     allowed |= mats[k]
             if not allowed.any():
@@ -593,6 +601,9 @@ def refine_groups(base_bytes: bytes, groups: list, size_wh: tuple):
             for k in ("midsole", "outsole", "lace", "lining"):
                 if k in mats and k not in family:
                     blocked |= mats[k]
+            # 非网布目标：mesh 作为遮挡结构，选区里压到的网布也不送 AI
+            if _mesh_exclude:
+                blocked |= mats["mesh"]
             blocked &= ~allowed          # 类别重叠区（如包边压在鞋面上）归 allowed
 
             # ④ 裁剪：只去掉鞋底/鞋带/内衬；但"未知像素"必须再被**整鞋面**兜住，

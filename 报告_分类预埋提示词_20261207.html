@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分类预埋提示词 + 多组选区多组提示词</title><style>
+:root{--ink:#1a1d21;--sub:#5c6470;--line:#e3e6ea;--bg:#fff;--accent:#0f6b5c;--warn:#b4553a;--soft:#f6f8f9}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f3;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);line-height:1.78}
+.page{max-width:880px;margin:36px auto 64px;background:var(--bg);padding:56px 64px 72px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 12px 40px rgba(0,0,0,.06);border-radius:4px}
+h1{font-size:30px;line-height:1.35;margin:0 0 6px;letter-spacing:-.3px}
+h1+ h2{font-size:16px;font-weight:500;color:var(--sub);margin:0 0 28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--accent)}
+h3{font-size:16.5px;margin:30px 0 10px;color:#14332e}
+p{margin:10px 0}
+strong{color:#0d3a33}
+hr.rule{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:12.8px;font-family:"SFMono-Regular",Consolas,monospace;color:#0b4f45}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:13.6px}
+th{background:#0f6b5c;color:#fff;font-weight:600;text-align:left;padding:9px 12px;border:1px solid #0d5b4e;white-space:nowrap}
+td{padding:9px 12px;border:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#fafbfb}
+blockquote{margin:12px 0;padding:10px 16px;background:var(--soft);border-left:3px solid #b9c4c1;color:#2c3338}
+blockquote p{margin:4px 0;font-size:14px;font-family:"SFMono-Regular",Consolas,monospace;line-height:1.6}
+ul,ol{margin:10px 0;padding-left:24px}
+li{margin:5px 0}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:24px 8px}}
+</style></head><body><main class="page"><h1>分类预埋提示词 + 多组选区多组提示词</h1>
+<p>日期：2026-12-07　项目：<code>fabric_fill_local</code>　服务：http://127.0.0.1:8770</p>
+<h2>一、做了什么</h2>
+<p>把「提示词」从全局 4 套，扩展为<strong>每个面料分类预埋一套完整模板</strong>；多组选区时，每组按自己识别出的分类用各自的模板，不再把一种材质写法套到所有组上。</p>
+<ul><li>新建 <code>fabric_prompts.py</code>：11 个分类各一套完整 4 图 intent 模板 + fur/knit 各一套 2 图直连模板。</li><li><code>material_kb/gen_policy.json</code>：每类新增 <code>prompt_template</code>、<code>two_image_prompt</code> 两个字段，已回填全部默认模板全文（约 45 KB）。</li><li><code>server.py</code>：4 图与 2 图链路都改为<strong>按组分类取模板</strong>。</li><li>前端「分类生成策略」面板：每类卡片新增可展开的提示词编辑区，查看/修改/保存即生效。</li></ul>
+<h2>二、11 类模板的材质写法差异</h2>
+<div class="tw"><table><thead><tr><th>分类</th><th>提示词主打的物理特征</th></tr></thead><tbody><tr><td>leather / default</td><td>不规则粒面、曲率压缩、暗裂沟；已验证原文，逐字保留</td></tr><tr><td>suede</td><td>细密短绒、无镜面高光、顺毛方向</td></tr><tr><td>patent</td><td>镜面清漆、锐利连续高光带、无橘皮颗粒</td></tr><tr><td>pu</td><td>细而均的人造革纹理、微缎光、禁完美网格</td></tr><tr><td>rubber</td><td>致密模压微纹、漫反射柔光、无颗粒</td></tr><tr><td>mesh</td><td><strong>开孔孔隙</strong>、经纬交织、孔不被填平</td></tr><tr><td>canvas</td><td>粗纱平纹/斜纹交织、哑光、织纹清晰</td></tr><tr><td>denim</td><td>斜纹斜棱、靛蓝深浅不匀、磨损走线</td></tr><tr><td>fur</td><td>单根立体毛丝、毛丛暗缝、边缘飞毛；已验证原文</td></tr><tr><td>knit</td><td>同一块布缩放、双色针脚、同色系刺绣低绒底</td></tr></tbody></table></div>
+<p><code>leather</code> / <code>fur</code> 两套 4 图模板与 <code>2图 fur</code> / <code>2图 knit</code> 模板与改造前的 <code>server.py</code> 常量<strong>逐字一致</strong>，这两类零行为变化（单测已锁定）。</p>
+<h2>三、多组选区如何用「多组提示词」</h2>
+<p>关键结论：<strong>现有的分组串行机制正好是这件事的天然载体</strong>——多组会拆成独立子请求，每组自己识别分类、自己选模板。</p>
+<ul><li>单组 / 多组同类 → 取该类完整模板全文。</li><li>多组不同类（一次喂多组，<code>serial_groups=false</code>）→ <code>merge_multi()</code> 拼接各类的 FUSION 段，每段带 <code>REGION N</code> 标签，明确「哪组用哪种材质物理」，不把皮革 grain 套到网布上。</li><li>每组出片后只采纳自己选区，前组成果累积为后组底图，避免串味。</li></ul>
+<p>端到端日志实测（皮革 + 网布两组）：</p>
+<p>``<code> [分组串行] 第 1/2 组：橙红荔枝纹皮革 [分类提示词] 4图组分类=['leather'] 模板长度=3585 [分组串行] 第 2/2 组：黑色网布 [分类提示词] 4图组分类=['mesh'] 模板长度=3515 </code>``</p>
+<h2>四、怎么用 / 怎么改</h2>
+<ol><li>打开 <code>http://127.0.0.1:8770/</code> →「面料库」→「<strong>分类生成策略</strong>」页签。</li><li>每张分类卡片底部点「▸ 提示词」展开，可编辑 4 图 / 2 图两套全文。</li><li><strong>留空 = 用内置默认模板</strong>；填了自定义全文就以它为准，保存后立即生效，不用重启。</li><li>「恢复默认」会把所有类（含提示词）还原为出厂内置版。</li></ol>
+<p>新分类怎么生效：识别沿用现有 <code>type_from_name()</code>（系统面料靠 <code>category</code>，用户上传图靠文件名），命中哪类就用哪类预埋模板；认不出落 <code>default</code>（皮革版模板）。前端仍可透传 <code>mat_class</code> 显式指定。</p>
+<p>优先级（高 → 低）：请求显式参数 <code>category_prompt=false</code> / <code>intent_fur_tpl=false</code> / <code>four_image_template</code> 强制项 &gt; 配置里的自定义模板全文 &gt; 内置默认模板。<code>category_prompt=false</code> 可一键回到改造前的全局模板行为。</p>
+<h2>五、验证结果</h2>
+<ul><li>新增 <code>tests/test_category_prompts.py</code>：<strong>48/48 PASS</strong>；全套测试 <strong>90/90 PASS</strong>。</li><li>服务已重启，<code>/api/health</code> 正常；<code>/api/gen_policy</code> 11 类均返回模板字段。</li><li>单组毛绒：<code>pipeline=intent_two_image</code>，日志 <code>2图分类=fur 模板长度=2604</code>，出图成功。</li><li>多组皮革 + 网布：<code>serial_mode=True</code>，<code>groups_ok=2</code>，两组分别命中 <code>leather</code>/<code>mesh</code> 模板；成片左侧荔枝纹、右侧网布孔洞，无串色伪影。</li><li>产物：<code>reports/_catprompt_fur_check.png</code>、<code>reports/_catprompt_multi_check.png</code>。</li></ul>
+<h2>六、改动文件</h2>
+<p>新增：<code>fabric_prompts.py</code>、<code>tests/test_category_prompts.py</code> 修改：<code>server.py</code>、<code>fabric_gen_policy.py</code>、<code>material_kb/gen_policy.json</code>、<code>web/app.js</code>、<code>web/style.css</code></p>
+<h2>七、边界</h2>
+<ul><li>「每类一套模板」只对<strong>意图模式（默认开）</strong>生效；<code>intent_prompt=false</code> 回退旧写法时仍走原工程模板。</li><li>色系替换、图案替换有各自专用链路，不受分类提示词影响。</li><li>2 图直连模板只给 fur/knit 预埋；其它类若策略改成 2 图，用 fur 模板 + 一句材质提示兜底。</li></ul></main></body></html>

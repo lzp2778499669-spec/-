@@ -355,10 +355,29 @@ _NAME_HINTS = [
     (("橡胶", "rubber", "硫化", "生胶", "胶质"), "rubber"),
     (("麂皮", "磨砂", "翻毛", "绒面", "反绒"), "suede"),
     (("皮毛一体", "剪切绒", "剪绒", "shearling"), "fur"),
+    # 2026-12-09：横条/条纹毛单独识别，避免被下一行「皮草」吞成普通 fur
+    # （普通 fur 走纯色毛模板，无法表达条纹 → 模型照抄 swatch 方格）
+    (("横条", "条纹", "stripe", "striped", "斑马纹", "zebra"), "fur_stripe"),
     (("皮草", "毛皮", "仿毛", "长毛", "短毛", "毛呢"), "fur"),
     (("油蜡", "漆皮", "亮面", "镜面", "反光", "珠光"), "patent"),
     (("真皮", "头层", "牛皮", "羊皮", "猪皮", "皮革", "革"), "leather"),
-    (("针织", "帆布", "织带", "牛津", "牛仔", "斜纹", "纺织", "织物", "布"), "knit"),
+    # 2026-12-07 修正：帆布/牛仔此前被「布」这条宽泛规则吞成 knit，导致
+    # 它们误走 2 图直连（无 mask 约束，AI 会自己编条纹、改鞋带）。
+    # 细分类 canvas / denim 本就在 textile 大类里（preset 正确），只是没被识别命中，
+    # 所以这里必须在 knit 之前单独列出，且「编织」类（草编/藤编）归 canvas。
+    (("帆布", "canvas", "棉麻", "亚麻", "麻布", "粗布", "草编", "藤编", "编织",
+      "wicker", "straw", "jute", "burlap"), "canvas"),
+    (("牛仔", "denim", "丹宁"), "denim"),
+    # 2026-12-09 17:48 用户：「牛仔/布纹/帆布需要与皮革隔离」。
+    # 「布纹/牛津/斜纹/灯芯绒」这类平整机织物原来被下面 knit 那行的泛化「布」吞掉，
+    # 于是走了针织的 2 图直连 + 针织模板（要求线圈/网孔）—— 布纹被当成针织。
+    # 这里并到 canvas（已有 canvas/woven textile 的融合段，明确写 NOT a smooth leather），
+    # 保持 4 图链路 + 机织物物理描述。
+    (("布纹", "牛津", "斜纹", "灯芯绒", "平纹", "机织", "梭织", "麻花呢", "人字", "麻编",
+      "twill", "oxford", "corduroy", "ripstop", "cordura", "chambray", "herringbone"), "canvas"),
+    # 2026-12-08 修复：华夫格/威化格是针织的一种，必须在 canvas 之前匹配
+    (("华夫", "威化", "waffle"), "knit"),
+    (("针织", "织带", "牛津", "斜纹", "纺织", "织物", "罗纹", "毛线", "毛衣", "sweater", "knit", "rib", "布"), "knit"),
 ]
 
 
@@ -405,8 +424,10 @@ def _physics_sentence(p: dict) -> str:
 # 短毛 / 剪绒：名字或分类里出现这些词时，fur 的默认描述（"directional individual
 # hairs / fuzzy silhouette"）会把模型引向长毛皮草。实测用户选「米白短毛」却出
 # 长毛，根因就在这句。这里给短毛单独一版措辞：强调绒面短、密、平整、边界干净。
-SHORT_PILE_HINTS = ("短毛", "短绒", "剪绒", "平绒", "short pile", "short-pile",
-                    "short hair", "cropped", "velour", "velvet")
+SHORT_PILE_HINTS = ("短毛", "短绒", "剪绒", "平绒", "割绒", "羊羔毛", "仿羊羔",
+                    "sherpa", "shearling", "suede", "麂皮", "密绒", "毛绒布",
+                    "short pile", "short-pile", "short hair", "cropped",
+                    "velour", "velvet")
 SHORT_PILE_WORDS = ("very short dense evenly cropped pile with real thickness — the nap has "
                     "body and casts soft shadow on itself, it is NOT a flat printed surface; "
                     "individual hairs short with slightly irregular lay direction, NO long "

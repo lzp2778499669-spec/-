@@ -1,0 +1,20 @@
+[
+ {
+  "arm": "grain",
+  "wall": 45.5,
+  "prompt_chars": 2604,
+  "grain": 0,
+  "pile": 3,
+  "hair": 5,
+  "strand": 2
+ },
+ {
+  "arm": "pile",
+  "wall": 34.6,
+  "prompt_chars": 2604,
+  "grain": 0,
+  "pile": 3,
+  "hair": 5,
+  "strand": 2
+ }
+]

@@ -159,6 +159,17 @@ body{
   pointer-events:none;
 }
 
+/* 编织角标（2026-12-09）：压在格子右上角，与左上角材质分类并存。
+   用户要求「与其他标签统一一致，不要特立独行」→ 视觉完全套用 .mcat 那套，
+   只改位置，不做异色/异形。 */
+.mat .mbraid,.fab-cell .mbraid{
+  position:absolute;right:0;top:0;font-size:8px;line-height:1;
+  padding:2px 3px;border-radius:0 0 0 5px;
+  background:#000a;color:#cfd2da;letter-spacing:.02em;
+  pointer-events:none;
+}
+.fab-cell .mbraid{right:auto;left:0;border-radius:0 0 5px 0;z-index:2}
+
 /* 当前区域 */
 .cur{
   font-size:12px;padding:9px 10px;border-radius:8px;background:var(--bg3);
@@ -186,6 +197,18 @@ input[type=range]:disabled{opacity:.35}
 
 .chk{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--fg2);margin-bottom:7px;cursor:pointer}
 .chk input{accent-color:var(--acc);margin:0}
+
+/* 后处理开关：真正的拨动开关（默认关，避免和「新写法」的勾选框混淆） */
+.sw{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--fg2);margin-bottom:7px;cursor:pointer;user-select:none}
+.sw input{appearance:none;-webkit-appearance:none;width:34px;height:18px;border-radius:9px;background:#3a3a40;position:relative;margin:0;flex:none;cursor:pointer;transition:background .16s}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#d8d8d8;transition:transform .16s,background .16s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{transform:translateX(16px);background:#141414}
+.sw input:disabled{opacity:.35;cursor:not-allowed}
+.sw:has(input:disabled){cursor:default;opacity:.75}
+.sw input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sw b{font-weight:500;color:var(--fg)}
+.sw .sw-state{font-size:11px;color:var(--fg3);margin-left:auto}
 
 .keys ul{margin:0;padding-left:15px;font-size:11.5px;color:var(--fg2);line-height:1.85}
 .keys b{color:var(--fg)}
@@ -696,6 +719,45 @@ canvas.picking{cursor:crosshair}
 .fab-tagwrap{border-bottom:1px solid var(--line);padding-bottom:12px}
 /* 空状态提示 */
 .fab-empty{grid-column:1/-1;text-align:center;color:var(--fg3);font-size:12px;padding:30px 0}
+
+/* 分类生成策略面板（2026-12-07） */
+.pol-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.pol-head .pol-title{font-size:13px;font-weight:600;color:var(--fg)}
+.pol-head .pol-hint{font-size:11px;color:var(--fg3);flex:1;min-width:220px}
+.pol-head button{cursor:pointer}
+.pol-card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#1c1c1c}
+.pol-card.pol-default{border-style:dashed;opacity:.9}
+.pol-card-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pol-key{font-size:13px;font-weight:600;color:var(--acc);min-width:92px}
+.pol-note{font-size:11px;color:var(--fg3);flex:1}
+.pol-grid{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end}
+.pol-field{display:flex;flex-direction:column;gap:5px;min-width:132px}
+.pol-field>label{font-size:11px;color:var(--fg3)}
+.pol-field select,.pol-field input[type=number],.pol-field input[type=text]{
+  background:#121212;border:1px solid var(--line);color:var(--fg);
+  border-radius:6px;padding:6px 8px;font-size:12px;outline:none;
+}
+.pol-field select:focus,.pol-field input:focus{border-color:var(--acc)}
+.pol-field.chk-field{flex-direction:row;align-items:center;gap:7px;min-width:auto}
+.pol-save{display:flex;gap:10px;align-items:center;margin-top:8px;position:sticky;bottom:0;
+  background:linear-gradient(to top,#1c1c1c 60%,transparent);padding:10px 0 4px}
+.pol-msg{font-size:12px;color:var(--acc)}
+.pol-msg.err{color:#ff7a7a}
+.pol-toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg)}
+/* 分类预埋提示词编辑区（2026-12-07） */
+.pol-prompt-toggle{margin-top:10px;font-size:11px;color:var(--acc);cursor:pointer;user-select:none;
+  display:inline-flex;align-items:center;gap:5px}
+.pol-prompt-toggle:hover{text-decoration:underline}
+.pol-prompt-box{display:none;margin-top:9px;border-top:1px solid var(--line);padding-top:10px}
+.pol-prompt-box.open{display:block}
+.pol-prompt-row{margin-bottom:10px}
+.pol-prompt-row>label{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--fg3);margin-bottom:5px}
+.pol-prompt-row textarea{width:100%;min-height:130px;resize:vertical;box-sizing:border-box;
+  background:#121212;border:1px solid var(--line);color:var(--fg);border-radius:6px;
+  padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:11px;line-height:1.5;outline:none}
+.pol-prompt-row textarea:focus{border-color:var(--acc)}
+.pol-prompt-row .pol-prompt-tag{font-size:10px;color:var(--fg3);margin-left:auto}
 
 /* 预览弹窗右侧竖排按钮 */
 #previewModal{z-index:80}
@@ -2146,6 +2208,14 @@ canvas.space-pan.panning,canvas.space-pan:active{cursor:grabbing!important}
 .ob-mhead .mclose{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
 .ob-mhint{font-size:13px;color:#888;margin:2px 0 14px}
 .ob-mgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+/* 有分类时弹窗主体改为纵向堆叠（分组块内部仍是 8 列网格） */
+.ob-mgrid.ob-mstack{display:block}
+/* 材质库分组（鞋带材质 / 鞋底材质 / 金属材质 / 鞋跟） */
+.ob-mgroup{margin-bottom:18px}
+.ob-mgroup:last-child{margin-bottom:0}
+.ob-mgtitle{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;font-weight:600;color:#ddd;letter-spacing:.02em}
+.ob-mgtitle::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--acc)}
+.ob-mgtitle i{font-style:normal;font-weight:400;font-size:11px;line-height:1;color:#8f8f8f;background:#2a2a2a;border-radius:9px;padding:4px 7px}
 .ob-mcell{aspect-ratio:1/1;border-radius:8px;overflow:hidden;cursor:pointer;background:#262626;border:2px solid transparent;position:relative}
 .ob-mcell img{width:100%;height:100%;object-fit:cover;display:block}
 .ob-mcell:hover{border-color:#555}
@@ -2203,3 +2273,55 @@ canvas.space-pan.panning,canvas.space-pan:active{cursor:grabbing!important}
 #pagePattern #shoeMetaP:empty{display:none}
 /* 示例图区在图案页里左右与卡片对齐，底部两块连成一张卡 */
 #pagePattern .ob-samples{padding:18px 16px}
+
+/* =====================================================================
+   材质替换页：完全复刻 #pagePattern 的「图案上身」式结构（两卡 + 示例图）。
+   去掉了「图案应用 / 效果图预览」两块，其余样式与图案替换页一致。
+   ===================================================================== */
+#pageMaterial .ob-step{
+  flex:none;min-height:0;overflow:visible;
+  margin:16px 0 0;padding:0;
+}
+#pageMaterial .ob-step-title:not(:first-child){margin-top:20px}
+#pageMaterial #materialSamplesWrap{margin-top:20px}
+#pageMaterial .ob-step .blk{margin-top:18px}
+#pageMaterial #shoeMetaM{margin-top:6px}
+#pageMaterial #shoeMetaM:empty{display:none}
+#pageMaterial .ob-samples{padding:18px 16px}
+/* 四个页签并排时字号收紧，避免换行 */
+.page-tabs button{font-size:12px}
+
+/* =====================================================================
+   示例图弹窗复刻面料库 #fabricModal 外观
+   （外壳 .mbox + 单 tab + 4 列 .fab-grid 大方格 + 选中态 + 大图预览）
+   共用类：.sm-tagwrap（悬浮标签行）/ .sm-grid（方格网格）/ .sm-pv（大图预览）
+   同时作用于 #obSampleModal（图案替换）与 #matSampleModal（材质替换）。
+   ===================================================================== */
+/* 有分类分组时外层纵向堆叠；分组块内部仍是 4 列大方格 */
+.sm-grid.fab-grid.ob-mstack{display:block}
+.sm-grid .ob-mgroup{margin-bottom:18px}
+.sm-grid .ob-mgroup:last-child{margin-bottom:0}
+/* 单 tab 是标题，不可点击 */
+#matSampleTabs button,#obSampleTabs button{cursor:default}
+/* 大图预览动画：与面料库 #previewModal 同款 */
+.sm-pv.show .pvbox{animation:pvPop .42s cubic-bezier(.2,.9,.3,1.3) both}
+.sm-pv.closing .pvbox{animation:pvPopOut .24s ease-in both}
+.sm-pv.show .pvimg img{animation:pvZoom .5s ease both}
+.sm-pv.show .pvbar .glass-btn{animation:pvBtnIn .34s ease both}
+.sm-pv.show .pvbar .glass-btn:nth-child(2){animation-delay:.07s}
+/* 大图预览要盖在示例图弹窗（.modal 默认 z-index:70）之上 */
+.sm-pv{z-index:85}
+
+/* 标签行悬浮置顶：滚动方格时贴住 mbody 顶部不动
+   （负外边距铺满左右、背景盖住下方滚动的图片；z-index 高于 .fab-cell 的角标） */
+.sm-tagwrap{
+  /* top:-16px 抵消 .mbody 的 padding-top，让标签行真正贴住滚动区顶边（否则上方会漏出 16px 的方格） */
+  position:sticky;top:-16px;z-index:6;
+  margin:-16px -18px 14px;padding:12px 18px 10px;
+  background:var(--bg2);border-bottom:1px solid var(--line);
+  box-shadow:0 10px 16px -12px #000c;
+}
+/* 标签一行排开，窄屏时横向滚动，不换行（换行会让置顶区变高挡住方格） */
+.sm-tagwrap .fab-tagrow{margin-bottom:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.sm-tagwrap .fab-tagrow::-webkit-scrollbar{height:0}
+.sm-tagwrap .fab-tag{flex:none}

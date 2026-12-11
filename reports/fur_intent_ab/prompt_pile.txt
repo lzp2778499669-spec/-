@@ -1,0 +1,52 @@
+[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the fur swatch in Figure 2.
+Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, pile length, density and sheen to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2's pixels.
+
+REGION 1/1 "银灰长毛皮草": F2=marked original | SWATCH F3 | MASK F4 (white=fabric)
+
+REPLACE ZONE: only the panels listed in the build order below. Their boundaries are anchored
+to the STITCH LINE and the sewn construction edge, not to colour similarity — a pale fur panel
+and a cream mesh panel can have close values, so never group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe's silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-fur panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+FUR FUSION REQUIREMENTS (this is a real three-dimensional pile, NOT a flat fuzzy picture):
+build a dense mass of individual fine hairs standing proud of the panel, with real volume and
+weight. Length and direction vary between clumps — never one even, combed-flat nap. The gaps
+between clumps stay dark, and the pile casts tiny self-shadows so the surface reads as depth,
+not as printed fuzz. Light breaks into scattered glints along individual strands; there is no
+broad smooth mirror highlight. Pile compresses and follows the true 3D curvature of each panel —
+denser and shorter where the panel turns away, fuller on the flat face — and the nap direction
+flows with the panel, never a uniform top-to-bottom brush. At the panel boundary a few stray
+hairs cross onto the neighbouring panel, so the edge is soft and irregular rather than a clean
+stamped outline; still keep the neighbouring parts, the stitching and the seam position intact.
+Any logo or eyelet must sit ON TOP of the pile with correct contact shadow and unchanged metal
+sparkle — give it an explicit layer position so it is not buried in the fur. Every stitch line
+is a reference: the pile is parted around it, never painted over it.
+
+Absolutely no flat plush print, no velvet texture pasted on the panel, no paint-bucket recolour,
+no repeating tile seams, and no colour bleed onto the mesh, the laces, the sole, the background
+or the logo. Render as photorealistic commercial product photography, with the same sharpness,
+micro-contrast and detail level as the source image.
+
+[BUILD ORDER]
+  Region "银灰长毛皮草" [TARGET Figure 2] ← swatch Figure 3, mask Figure 4 (white mask x 6–92%, y 27–65%, 15.4% of frame):
+    MATERIAL = 银灰长毛皮草 (fur)
+    SURFACE = long, layered individual hairs from the swatch, standing proud with dark gaps between clumps and a few stray hairs at the boundary. NOT a flat fuzzy print, NOT an even combed nap, NOT a tiled texture.
+
+
+FINAL CHECK (silently): only the named panels changed? every locked part — sole, laces, eyelets,
+logo, mesh, stitching, background — still as Figure 1? does the pile read as individual hairs
+with dark clump gaps and stray edge hairs, not a flat fuzzy print? boundaries soft but seams
+still in place?
+
+Material physics + surface relief (measured from Figure 2 target and Figure 1 source region; texture / light / perceived depth follow the fabric, the shoe's construction stays EXACTLY as drawn):
+- The target material is fur / shearling (long pile): fur pile with real volume and weight: individual hairs of irregular length and lay direction, clumped strands with deep shadow between them, almost no specular (highlights broken up by the hairs), a ragged flyaway edge. Measured surface: has a pronounced open/holey structure with regular perforations; matte, non-reflective finish; fine visible texture. Render it thick and heavy: no broad smooth specular anywhere, strand length and direction irregular and clumped, a few loose hairs crossing the panel edge, and a soft shadow where the pile meets the panel boundary. It must never look like a printed plush pattern or a flat velvet print. SURFACE RELIEF ON FIXED STRUCTURE: FUR / PILE: build a dense mass of individual fine strands, not a flat fuzzy photo — strands catch broken glints and the gaps between clumps stay dark. At the boundary let a few strands cross over onto the neighbouring panel so the edge is soft and irregular, never a clean stamped outline. Keep the panel's own outline and the neighbouring parts intact. SHOE PART (leather): This is a LEATHER upper panel: the fabric follows the hide's natural creases and the panel's stitched outline; keep the tight grain and the clean edge fold.

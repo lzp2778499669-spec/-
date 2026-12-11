@@ -266,8 +266,30 @@ def _is_mask_like(im: Image.Image) -> bool:
         return False
 
 
-def _inline_part(im: Image.Image) -> dict:
-    """PIL 图 → NARWHAL inlineData 分片（按内容自动选 PNG / JPEG，并限制尺寸）。"""
+# 图案替换：透明 PNG 送上游时把透明区合成到中性灰，而不是白/黑。
+# 白底会诱导模型「铺白」，黑底会污染暗部；灰可被模型识别为「无内容」。
+# 可用环境变量覆盖；None 表示不做特殊处理（面料/色系链路零影响）。
+def _parse_alpha_bg(env_val: str) -> tuple:
+    try:
+        # 2026-12-08 边界修复：空字符串/全逗号 ",,," 时，直接过滤掉空条目，
+        # 避免 int("") 抛 ValueError 依赖 try-except 兜底。
+        parts = [int(x.strip()) for x in str(env_val).split(",") if x.strip()]
+        if not parts:
+            raise ValueError
+        return tuple((parts * 3)[:3])
+    except Exception:
+        return (128, 128, 128)
+
+
+PATTERN_ALPHA_BG = _parse_alpha_bg(os.environ.get("PATTERN_ALPHA_BG", "128"))
+
+
+def _inline_part(im: Image.Image, keep_alpha_bg=None) -> dict:
+    """PIL 图 → NARWHAL inlineData 分片（按内容自动选 PNG / JPEG，并限制尺寸）。
+
+    keep_alpha_bg: 非 None 时，若图片带 alpha，先把它合成到该 RGB 底色再编码。
+                   仅图案 swatch 使用；默认 None，其余链路行为完全不变。
+    """
     w, h = im.size
     long_side = max(w, h)
     if long_side > NARWHAL_REF_MAX_SIDE > 0:
@@ -278,7 +300,13 @@ def _inline_part(im: Image.Image) -> dict:
         im.convert("L").save(buf, format="PNG", optimize=True)
         mime = "image/png"
     else:
-        rgb = im.convert("RGB")
+        if keep_alpha_bg is not None and im.mode in ("RGBA", "LA"):
+            rgba = im.convert("RGBA")
+            bg = Image.new("RGB", im.size, tuple(keep_alpha_bg))
+            bg.paste(rgba, mask=rgba.getchannel("A"))
+            rgb = bg
+        else:
+            rgb = im.convert("RGB")
         try:
             # 实测：本机 PIL 在 1600² 高噪声照片上同时开 optimize=True +
             # subsampling=0 会抛 OSError(broken data stream)，直接导致生图请求失败。
@@ -302,10 +330,12 @@ def _inline_part(im: Image.Image) -> dict:
                            "data": base64.b64encode(buf.getvalue()).decode()}}
 
 
-def _narwhal_body(images, prompt, image_size: str, aspect_ratio: str | None = None) -> dict:
+def _narwhal_body(images, prompt, image_size: str, aspect_ratio: str | None = None,
+                  alpha_bg_idx: set | None = None) -> dict:
     parts = [{"text": prompt}]
-    for im in images:
-        parts.append(_inline_part(im))
+    for i, im in enumerate(images):
+        keep_bg = PATTERN_ALPHA_BG if (alpha_bg_idx and i in alpha_bg_idx) else None
+        parts.append(_inline_part(im, keep_alpha_bg=keep_bg))
     return {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
@@ -355,11 +385,12 @@ def _narwhal_extract(raw: dict) -> str | None:
 
 
 def _gen_narwhal(images, prompt, cfg, model, timeout, retry, retry_delay, image_size,
-                 total_timeout=None, aspect_ratio=None):
+                 total_timeout=None, aspect_ratio=None, alpha_bg_idx=None):
     global _EP_CURSOR
     eps = cfg.get("endpoints") or narwhal_endpoints()
     ar = aspect_ratio or "1:1"
-    body = _narwhal_body(images, prompt, image_size or NARWHAL_IMAGE_SIZE, ar)
+    body = _narwhal_body(images, prompt, image_size or NARWHAL_IMAGE_SIZE, ar,
+                         alpha_bg_idx=alpha_bg_idx)
     payload = json.dumps(body).encode("utf-8")
     last = ""
     idx = _EP_CURSOR
@@ -496,14 +527,19 @@ def generate(images: list[Image.Image], prompt: str, cfg: dict,
              provider: str | None = None,
              image_size: str | None = None,
              total_timeout: float | None = None,
-             aspect_ratio: str | None = None) -> tuple[Image.Image, dict]:
-    """真正生成一张图。失败抛 RuntimeError，带可定位原因。"""
+             aspect_ratio: str | None = None,
+             alpha_bg_idx: set | None = None) -> tuple[Image.Image, dict]:
+    """真正生成一张图。失败抛 RuntimeError，带可定位原因。
+
+    alpha_bg_idx: 图案 swatch 在 images 里的下标集合，这些图带 alpha 时
+                  合成到中性灰再送上游；默认 None，其余链路零影响。
+    """
     prov = (provider or cfg.get("provider") or "narwhal").strip().lower()
     if prov in ("narwhal", "local"):
         model = model or cfg.get("model") or NARWHAL_MODEL
         return _gen_narwhal(images, prompt, cfg, model, timeout,
                             retry, retry_delay, image_size, total_timeout,
-                            aspect_ratio)
+                            aspect_ratio, alpha_bg_idx=alpha_bg_idx)
 
     model = model or cfg.get("model") or DEFAULT_MODEL
     last = ""

@@ -1,0 +1,23 @@
+[
+ {
+  "arm": "intent",
+  "ok": true,
+  "wall": 37.4,
+  "prompt_chars": 1757,
+  "upstream": "http://192.168.2.210:18080/generate_image"
+ },
+ {
+  "arm": "minimal",
+  "ok": true,
+  "wall": 32.2,
+  "prompt_chars": 251,
+  "upstream": "http://192.168.2.210:18083/generate_image"
+ },
+ {
+  "arm": "strands",
+  "ok": true,
+  "wall": 36.5,
+  "prompt_chars": 602,
+  "upstream": "http://192.168.2.210:18086/generate_image"
+ }
+]

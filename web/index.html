@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>面料材质填充 · 鞋子材质分割</title>
-<link rel="stylesheet" href="style.css?v=20261203l">
+<link rel="stylesheet" href="style.css?v=20261207pbr1">
 </head>
 <body>
 <div class="app">
@@ -32,6 +32,7 @@
       <button type="button" data-page="original" class="on">面料填充</button>
       <button type="button" data-page="recolor">色系替换</button>
       <button type="button" data-page="pattern">图案替换</button>
+      <button type="button" data-page="material">材质替换</button>
     </div>
 
     <section class="blk">
@@ -100,7 +101,7 @@
       </div>
       <div class="row">
         <label>缩放</label>
-        <input id="sScale" type="range" min="-2.2" max="2.2" step="0.01" value="0" disabled>
+        <input id="sScale" type="range" min="-1.30" max="1.08" step="0.01" value="0" disabled>
         <span id="vScale" class="num">—</span>
       </div>
       <div class="row">
@@ -122,8 +123,24 @@
         </div>
       </div>
       <div class="qbox">
-        <label class="chk"><input id="intentPrompt" type="checkbox"> 新写法（意图驱动，推荐）</label>
-        <div class="hint">按已验证的写法重写提示词：把部件名锚到缝线、让 AI 自己把面料画对，并跳过会把好原片涂坏的后处理。实测网布/鞋带/鞋眼/logo/鞋底守得住、荔枝纹不成网格。取消勾选即回到旧写法。仅面料填充页生效。</div>
+        <label class="chk"><input id="intentPrompt" type="checkbox" checked> 新写法（意图驱动，默认开启）</label>
+        <div class="hint">2026-12-07 三面料 A/B 验证后已转默认：部件名锚缝线、两图职责分离、材质按物理规律重画，并跳过会把好原片涂坏的后处理。实测网布/鞋带/鞋眼/logo/鞋底守得住、荔枝纹不成网格，毛绒/针织立体感明显优于 4 图链路。取消勾选即回到旧写法（对照用）。仅面料填充页生效。</div>
+      </div>
+      <div class="qbox">
+        <label class="sw" for="postProcess">
+          <input id="postProcess" type="checkbox" checked>
+          <b>后处理</b>
+          <span class="sw-state" id="postProcessState">开</span>
+        </label>
+        <div class="hint">默认开（2026-12-07 链路 v2）：出片后接回结构关系（交界压边与接触阴影）与漏画补齐（模型没画到的选区内用面料补上），PBR 纹理改为直接合进面料小样，不再单独送 AO/高度图。织纹保真不参与。关掉后材质物理重打光与曲面光影也一并跳过；若只想补真实纹理，关掉本开关并单独勾「纹理落地」即可。仅面料填充页生效；毛绒/针织单组走 2 图链路，本开关对其生效。</div>
+      </div>
+      <div class="qbox">
+        <label class="sw" for="pbrLanding">
+          <input id="pbrLanding" type="checkbox">
+          <b>纹理落地</b>
+          <span class="sw-state" id="pbrLandingState">关</span>
+        </label>
+        <div class="hint">默认关（2026-12-07 修好尺度后重开）：出片后把面料包里的真实 albedo 高频 + 法线凹凸按 <b>pack.json 的 default_tile</b> 铺进选区，只补细节、不换色。用于「模型画的颗粒不像面料库」的补救——荔枝纹/网眼这类模型容易画成规则网格或平滑色块的材质。强度走安全档 0.55，改 <code>fabric_pbr_safe_gain</code> 可调；关掉即完全不动成片。</div>
       </div>
     </section>
 
@@ -146,6 +163,7 @@
       <button type="button" data-page="original">面料填充</button>
       <button type="button" data-page="recolor" class="on">色系替换</button>
       <button type="button" data-page="pattern">图案替换</button>
+      <button type="button" data-page="material">材质替换</button>
     </div>
 
     <section class="blk">
@@ -272,6 +290,7 @@
       <button type="button" data-page="original">面料填充</button>
       <button type="button" data-page="recolor">色系替换</button>
       <button type="button" data-page="pattern" class="on">图案替换</button>
+      <button type="button" data-page="material">材质替换</button>
     </div>
 
     <!-- 图标精灵：上传卡悬浮操作用（重新上传 / 作品 / 示例 / 删除 / 剪裁） -->
@@ -286,6 +305,12 @@
     <div class="ob-step">
       <!-- ① 上传图片：鞋子款式图片 + 图案图片（鞋子图为主图，进画布） -->
       <div class="ob-step-title"><i class="ob-no">1</i><span>上传图片</span></div>
+
+      <!-- 图案替换限制提示：非覆盖部件禁入（大底/中底/鞋带/内衬） -->
+      <div class="ob-tip" style="margin:0 0 8px;opacity:.75;font-size:12px;"
+           title="请选择鞋面区域（鞋头/侧帮/后跟）；大底、中底、鞋带、内衬不支持印花">
+        提示：仅鞋面区域支持印花，大底 / 中底 / 鞋带 / 内衬请勿选择
+      </div>
 
       <div class="ob-cards">
         <!-- 左：鞋子款式图片（主图，进画布） -->
@@ -371,7 +396,7 @@
         </div>
         <div class="row">
           <label>缩放</label>
-          <input id="sScaleP" type="range" min="-2.2" max="2.2" step="0.01" value="0" disabled>
+          <input id="sScaleP" type="range" min="-1.30" max="1.08" step="0.01" value="0" disabled>
           <span id="vScaleP" class="num">—</span>
         </div>
         <div class="row">
@@ -410,6 +435,125 @@
     <div class="side-foot">
       <button type="button" id="footGenP" class="foot-btn primary-foot">生成图片</button>
       <button type="button" id="footClearP" class="foot-btn">清空</button>
+    </div>
+  </aside>
+
+  <!-- ===== 材质替换页右栏（复刻图案替换页；文案「图案」→「材质」；不含图案应用 / 效果图预览）===== -->
+  <aside class="side hide" id="pageMaterial">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>材质替换</h1>
+      </div>
+    </div>
+
+    <div class="page-tabs" id="pageTabsMaterial">
+      <button type="button" data-page="original">面料填充</button>
+      <button type="button" data-page="recolor">色系替换</button>
+      <button type="button" data-page="pattern">图案替换</button>
+      <button type="button" data-page="material" class="on">材质替换</button>
+    </div>
+
+    <div class="ob-step">
+      <!-- ① 上传图片：鞋子款式图片 + 材质图片（鞋子图为主图，进画布） -->
+      <div class="ob-step-title"><i class="ob-no">1</i><span>上传图片</span></div>
+
+      <!-- 材质替换限制提示：非覆盖部件禁入（大底/中底/鞋带/内衬） -->
+      <div class="ob-tip" style="margin:0 0 8px;opacity:.75;font-size:12px;"
+           title="请选择鞋面区域（鞋头/侧帮/后跟）；大底、中底、鞋带、内衬不支持换材质">
+        提示：仅鞋面区域支持换材质，大底 / 中底 / 鞋带 / 内衬请勿选择
+      </div>
+
+      <div class="ob-cards">
+        <!-- 左：鞋子款式图片（主图，进画布） -->
+        <div class="ob-card" data-ob-kind="cloth">
+          <input id="shoeInputM" type="file" accept="image/jpeg,image/jpg,image/png" hidden>
+          <div class="ob-drop" id="dropShoeM" title="点击或拖入鞋子款式图片">
+            <svg class="ob-up-ico" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M14.5 37h19a8.5 8.5 0 0 0 1.3-16.9A11.5 11.5 0 0 0 13.4 18 7.5 7.5 0 0 0 14.5 37Z"/>
+              <path d="M24 33V20m0 0-4.6 4.6M24 20l4.6 4.6"/>
+            </svg>
+            <div class="ob-txt">点击上传<span>鞋子款式图片</span></div>
+            <div class="ob-tip">要被材质替换的鞋子款式图片</div>
+            <button type="button" id="btnPickShoeM" class="ob-work-btn">从作品选择</button>
+          </div>
+          <div class="ob-img hide">
+            <img alt="">
+            <div class="ob-ops">
+              <button type="button" data-ob-act="reup"><svg class="ob-ico"><use href="#obIcoReup"/></svg><span>重新上传</span></button>
+              <button type="button" data-ob-act="works"><svg class="ob-ico"><use href="#obIcoWorks"/></svg><span>我的作品</span></button>
+              <button type="button" data-ob-act="sample"><svg class="ob-ico"><use href="#obIcoSample"/></svg><span>示例图片</span></button>
+              <button type="button" data-ob-act="del"><svg class="ob-ico"><use href="#obIcoDel"/></svg><span>删除图片</span></button>
+              <button type="button" data-ob-act="crop"><svg class="ob-ico"><use href="#obIcoCrop"/></svg><span>剪裁图片</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：材质图片 -->
+        <div class="ob-card" data-ob-kind="mat">
+          <input id="matInputM" type="file" accept="image/jpeg,image/jpg,image/png" hidden>
+          <div class="ob-drop" id="dropMatM" title="点击或拖入材质图片">
+            <svg class="ob-up-ico" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M14.5 37h19a8.5 8.5 0 0 0 1.3-16.9A11.5 11.5 0 0 0 13.4 18 7.5 7.5 0 0 0 14.5 37Z"/>
+              <path d="M24 33V20m0 0-4.6 4.6M24 20l4.6 4.6"/>
+            </svg>
+            <div class="ob-txt">点击上传<span>材质图片</span></div>
+            <div class="ob-tip">要应用到鞋子上的材质</div>
+            <button type="button" id="btnPickMatM" class="ob-work-btn">从作品选择</button>
+          </div>
+          <div class="ob-img hide">
+            <img alt="">
+            <div class="ob-ops">
+              <button type="button" data-ob-act="reup"><svg class="ob-ico"><use href="#obIcoReup"/></svg><span>重新上传</span></button>
+              <button type="button" data-ob-act="works"><svg class="ob-ico"><use href="#obIcoWorks"/></svg><span>我的作品</span></button>
+              <button type="button" data-ob-act="sample"><svg class="ob-ico"><use href="#obIcoSample"/></svg><span>示例图片</span></button>
+              <button type="button" data-ob-act="del"><svg class="ob-ico"><use href="#obIcoDel"/></svg><span>删除图片</span></button>
+              <button type="button" data-ob-act="crop"><svg class="ob-ico"><use href="#obIcoCrop"/></svg><span>剪裁图片</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ob-crops" id="obCropsM"></div>
+      <div id="shoeMetaM" class="meta"></div>
+
+      <!-- ② 示例图：鞋子款式示例图 + 材质示例图（鞋子和材质都上传后才隐藏） -->
+      <div id="materialSamplesWrap">
+        <div class="ob-step-title"><i class="ob-no">2</i><span>示例图</span></div>
+
+        <div class="ob-samples">
+          <div class="ob-s-title">鞋子款式示例图（点击可上传）</div>
+          <ul class="ob-s-desc"><li>请上传纯色、简约款的鞋子款式图片（实拍图或款式图均可）</li></ul>
+          <div class="ob-s-grid" id="obGridClothM"></div>
+          <div class="ob-s-more"><button type="button" class="ob-more-btn" data-ob-more="cloth">更多示例图</button></div>
+        </div>
+
+        <div class="ob-samples">
+          <div class="ob-s-title">材质示例图（点击可上传）</div>
+          <ul class="ob-s-desc"><li>请上传平整、清晰的高清材质图</li></ul>
+          <div class="ob-s-grid" id="matSamplesGrid"></div>
+          <div class="ob-s-more"><button type="button" class="ob-more-btn" data-ob-more="mat">更多示例图</button></div>
+        </div>
+      </div>
+
+      <input id="matUploadM" type="file" accept="image/*" multiple hidden>
+
+      <!-- ③ 图片画质（原图案替换页为第 5 步；材质页去掉图案应用 / 效果图预览两块后顺延为第 3 步） -->
+      <section class="blk">
+        <div class="qbox">
+          <div class="qhead"><i class="sec-num">3</i>图片画质</div>
+          <div class="qopts" id="genQualityM">
+            <button type="button" data-q="1k">1k(扣除张数1)</button>
+            <button type="button" data-q="2k" class="on">2k(扣除张数1)</button>
+            <button type="button" data-q="4k">4k(扣除张数2)</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="side-foot">
+      <button type="button" id="footGenM" class="foot-btn primary-foot">生成图片</button>
+      <button type="button" id="footClearM" class="foot-btn">清空</button>
     </div>
   </aside>
 
@@ -610,10 +754,12 @@
     <div class="mhead">
       <div class="mtabs" id="fabTabs">
         <button type="button" data-fab="system" class="on">面料库</button>
+        <button type="button" data-fab="policy">分类生成策略</button>
       </div>
       <button type="button" id="btnCloseFab" class="mclose" title="关闭">×</button>
     </div>
     <div class="mbody" id="fabBody"></div>
+    <div id="policyBody" class="mbody hide"></div>
     <div class="mfoot"><span id="fabInfo"></span></div>
   </div>
 </div>
@@ -766,20 +912,90 @@
   </div>
 </div>
 
-<!-- 图案上身：更多示例图 -->
+<!-- 图案替换：更多示例图（外壳照搬面料库 #fabricModal：mbox + mhead/mtabs + mbody + mfoot；
+     顶部悬浮标签行 + 4 列 .fab-grid 方格；单击格子弹小图预览，预览里「选用」载入卡片） -->
 <div id="obSampleModal" class="modal hide">
-  <div class="mbox ob-mbox">
-    <div class="mhead ob-mhead">
-      <b id="obSampleTitle">示例图片</b>
+  <div class="mbox">
+    <div class="mhead">
+      <div class="mtabs" id="obSampleTabs">
+        <button type="button" class="on" id="obSampleTitle">图案示例图</button>
+      </div>
       <button type="button" class="mclose" id="obSampleClose" title="关闭">×</button>
     </div>
-    <div class="mbody">
-      <div class="ob-mhint" id="obSampleHint">请选择您满意的示例图片</div>
-      <div class="ob-mgrid" id="obSampleGrid"></div>
+    <div class="mbody" id="obSampleBody">
+      <div class="fab-tagwrap sm-tagwrap" id="obSampleTags"></div>
+      <div class="fab-grid sm-grid" id="obSampleGrid"></div>
     </div>
     <div class="ob-mfoot">
       <button type="button" class="ob-btn ghost" id="obSampleCancel">取消</button>
       <button type="button" class="ob-btn primary" id="obSampleOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图案替换：示例图大图预览（照搬面料库 #previewModal，独立实例） -->
+<div id="obSamplePreviewModal" class="modal sm-pv hide">
+  <div class="pvbox">
+    <button type="button" id="obSamplePreviewClose" class="mclose pvclose" title="关闭">×</button>
+    <div class="pvimg"><img id="obSamplePreviewImg" alt=""></div>
+    <div class="pvbar" id="obSamplePreviewBar"></div>
+  </div>
+</div>
+
+<!-- 材质替换：更多示例图（独立弹窗，避免与图案替换页共用 DOM 冲突）
+     外壳照搬面料库 #fabricModal：mbox + mhead/mtabs + mbody + mfoot。
+     保留底部「取消/确定」用于把选中的示例图载入上传卡片（用户确认：预览+保留确定）。 -->
+<div id="matSampleModal" class="modal hide">
+  <div class="mbox">
+    <div class="mhead">
+      <div class="mtabs" id="matSampleTabs">
+        <button type="button" data-sampletab="on" class="on" id="matSampleTitle">鞋子款式示例图</button>
+      </div>
+      <button type="button" id="matSampleClose" class="mclose" title="关闭">×</button>
+    </div>
+    <div class="mbody" id="matSampleBody">
+      <!-- 标签行：照搬面料库 .fab-tagwrap，悬浮置顶（滚动时贴住 mbody 顶部） -->
+      <div class="fab-tagwrap sm-tagwrap" id="matSampleTags"></div>
+      <div class="fab-grid sm-grid" id="matSampleGrid"></div>
+    </div>
+    <div class="ob-mfoot">
+      <button type="button" class="ob-btn ghost" id="matSampleCancel">取消</button>
+      <button type="button" class="ob-btn primary" id="matSampleOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 材质替换：示例图大图预览（照搬面料库 #previewModal，独立实例避免与面料库共用状态）
+     双击格子打开；「选用」= 载入上传卡片并关闭；「下载」= 下载该示例图。 -->
+<div id="matSamplePreviewModal" class="modal sm-pv hide">
+  <div class="pvbox">
+    <button type="button" id="matSamplePreviewClose" class="mclose pvclose" title="关闭">×</button>
+    <div class="pvimg"><img id="matSamplePreviewImg" alt=""></div>
+    <div class="pvbar" id="matSamplePreviewBar">
+      <button type="button" class="glass-btn" data-act="download">下载</button>
+      <button type="button" class="glass-btn" data-act="use">选用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 材质替换：方形裁切（独立弹窗） -->
+<div id="matCropModal" class="modal hide">
+  <div class="mbox ob-cbox">
+    <div class="mhead ob-mhead">
+      <b>剪裁图片</b>
+      <button type="button" class="mclose" id="matCropClose" title="关闭">×</button>
+    </div>
+    <div class="mbody ob-cbody">
+      <div class="ob-crop-stage" id="matCropStage">
+        <img id="matCropImg" alt="">
+        <div class="ob-crop-grid"></div>
+      </div>
+      <div class="ob-crop-tip">拖动图片调整位置，滚轮或滑块缩放，输出 1:1 方形图</div>
+      <input type="range" id="matCropZoom" class="ob-crop-zoom" min="1" max="3" step="0.01" value="1">
+    </div>
+    <div class="ob-mfoot">
+      <button type="button" class="ob-btn ghost" id="matCropCancel">取消</button>
+      <button type="button" class="ob-btn primary" id="matCropOk">确定</button>
     </div>
   </div>
 </div>
@@ -873,6 +1089,6 @@
 </div>
 <!-- 色系拖拽填色：跟随鼠标的色块 ghost -->
 <div id="colorDragGhost" class="color-drag-ghost hide"><span class="cdg-chip" id="cdgChip"></span></div>
-<script src="app.js?v=20261204a"></script>
+<script src="app.js?v=20261208noblue"></script>
 </body>
 </html>

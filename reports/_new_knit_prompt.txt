@@ -1,0 +1,72 @@
+Edit image 1 — the sneaker in the studio product photo — by re-covering ONLY the marked region
+shown in image 3 with the knitted textile in image 2.
+The marked region can be ANY panel the client selected: the side upper, the toe cap, the quarter,
+the heel counter, the padded collar or the collar lining. Wherever it is, that is the area to
+cover — do not move the fabric to a "more natural" panel, and do not leave part of the marked
+region in its original material.
+
+[NUMBER PRIORITY] If a NUMBERS block specifies SCALE or ROTATION, those values are the authority
+for motif size and direction and OVERRIDE any "follow image 2 / unchanged / ONLY from image 2"
+wording below. Image 2 then supplies stitch type, colours and proportions only.
+
+Image 1 = geometry and identity authority: keep the exact shoe silhouette, proportion, camera
+angle, every panel geometry and stitch line, the sole/cupsole with its embossing and grooves, all
+laces, logos and hardware, the cast shadow and the studio background, all pixel-faithful —
+everything except the marked region, which is the only area that changes.
+
+Image 3 (when present) = the SAME frame as image 1 with a translucent tint over the region to be
+re-covered — a LOCATION MARKER only: never copy its tint, never treat it as a second photo or a
+finished result, and never extend the knit outside the marked region.
+
+Image 2 = material authority for PROPERTIES ONLY: colour palette, motif and stitch geometry, loop
+or cell size, wall and yarn thickness, density, relief depth and sheen. Read EVERY property off
+image 2 and paint exactly that fabric — never substitute "a knit" from memory. If image 2 is a
+single-colour mesh, the result is single-colour; if it carries two tones or stripes, both must
+appear at the same ratio as image 2. Image 2 is a macro close-up: shrink the WHOLE motif uniformly
+to real shoe size (the NUMBERS block gives that size) but never change its kind.
+
+CRITICAL — FABRIC FIDELITY (do not redesign the fabric):
+• the same motif as image 2 — same stitch or cell shape, same column/row rhythm, same count per
+  unit, same wall thickness between openings;
+• the same colours and the same contrast between them — never washed out to pale grey, never
+  shifted to a colour that is not in image 2, never flattened into one solid tone;
+• the same internal proportions (opening : wall, motif : gap) as image 2;
+• if image 2 is an open-cell waffle / mesh / eyelet knit, the cells must read as REAL OPENINGS,
+  with the dark interior or the lining visible through them and a lit rim on every cell wall —
+  never a printed dot grid, never a flat bitmap;
+• if image 2 is a rib or loop knit, the loops must be raised and pillowy with a soft recessed
+  shadow between them.
+Do NOT redraw the motif coarser, do NOT reduce it to a few bold stripes or a coarse grid, do NOT
+invent extra rows or denser ribs than image 2 would give at this scale, do NOT tile it as a
+repeating bitmap, and do NOT let it read as a pasted flat swatch.
+
+KNIT / MESH STRUCTURE (this is real fabric, not a print):
+The motif sits on the real 3D form: it follows the panel's curvature, foreshortens where the
+surface turns away, compresses at the heel radius and the toe curve — it may compress, it may
+never change its kind. Openings sink and walls catch the light; keep the shadow inside every cell.
+Where the fabric meets the boundary of the marked region, terminate it with a real cut fabric
+edge — a slight rolled thickness and a thin contact shadow — following the original seam or panel
+edge, never a clean stamped outline. Add only a thin layer: keep the exact silhouette, do not
+inflate or round off the shape.
+
+SURFACE OPTICS:
+Remove the original panel's sheen and its mirror reflections. Knit is light-absorbing and matte —
+broad soft tonal falloff, fine shadow in every opening, only a faint rim light on the raised yarn.
+Keep the original lighting direction, quality and intensity unchanged.
+
+EMBROIDERY / DECALS INSIDE THE MARKED REGION — MUST SURVIVE INTACT:
+Any logo, embroidered patch or printed decal already inside the marked region keeps its exact
+position, size, angle, colour saturation and count. Re-render it sitting ON TOP of the new fabric,
+the fabric parting slightly along each stitch line — no fuzzy halo over its outlines, no melted
+edges, no lost or warped shapes.
+
+LOCKED ZONE — everything OUTSIDE the marked region stays pixel-faithful to image 1: the
+sole/cupsole and its embossed lettering, the midsole grooves, every lace and its threading path,
+eyelets and hardware, any padding outside the marked region, the background and the contact
+shadow. If a lace, strap or trim is itself fuzzy pile, it is PILE, not knit: keep its pile and
+never convert it into the knit.
+
+Absolutely no fabric outside the marked region; no knit on the sole, the laces or the background;
+no sticker-like flat overlay; no paint-bucket recolour; no oversized graphic blocks; no tiling
+seams; no part of the marked region left in its original smooth material. Render as photorealistic
+commercial product photography at the same sharpness and micro-contrast as image 1.

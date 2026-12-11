@@ -203,7 +203,7 @@ def spec_from_frontend(g: Dict[str, Any], bbox: Tuple[int, int, int, int],
     cy = oy + hx * si + hy * co
 
     bcx, bcy = (bx0 + bx1) * 0.5, (by0 + by1) * 0.5
-    return {
+    out: Dict[str, Any] = {
         "cx_norm": (cx - bcx) / bw,
         "cy_norm": (cy - bcy) / bh,
         "scale": tw / bw,
@@ -211,6 +211,11 @@ def spec_from_frontend(g: Dict[str, Any], bbox: Tuple[int, int, int, int],
         "tile_mode": "repeat" if str(g.get("mode") or "repeat").lower() == "repeat" else "single",
         "opacity": float(g.get("opacity") if g.get("opacity") is not None else 1.0),
     }
+    # 二期灰度开关：线性着色 / 圆柱包裹 / 旧印花擦除（默认关）
+    for k in ("linear", "cyl_wrap", "cyl_wrap_k", "erase_old_print"):
+        if k in g:
+            out[k] = g[k]
+    return out
 
 
 def engine_groups_from_request(groups: List[Dict[str, Any]],
@@ -218,7 +223,7 @@ def engine_groups_from_request(groups: List[Dict[str, Any]],
                                occluder_mask: Any = None) -> List[Dict[str, Any]]:
     """`Handler._groups()` 的输出 → `render_pattern_regions()` 能吃的输入。"""
     out: List[Dict[str, Any]] = []
-    for g in groups:
+    for src_idx, g in enumerate(groups):
         src = g.get("pattern") or g.get("pattern_image") or g.get("fabric")
         if not src:
             continue
@@ -238,12 +243,16 @@ def engine_groups_from_request(groups: List[Dict[str, Any]],
             spec = spec_from_frontend(g, bbox, size)
 
         mc, st = resolve_group_material(g)
+        # 透明底快速近似标记要落在 spec 里，pattern_render.blend_pattern 才能读到
+        if g.get("translucent"):
+            spec["translucent"] = True
         eg: Dict[str, Any] = {
             "mask": mask,
             "pattern": src,
             "pattern_spec": spec,
             "mat_class": mc,
             "sub_type": st,
+            "_src_idx": src_idx,   # 回写 eff_mask / opacity 用，勿参与渲染
         }
         if occluder_mask is not None:
             eg["occluder_mask"] = occluder_mask
@@ -255,7 +264,8 @@ def engine_groups_from_request(groups: List[Dict[str, Any]],
 # 4. 请求 → 引擎输入（含 _groups 白名单丢字段的补回）
 # ===========================================================================
 MERGE_KEYS = ("pattern", "pattern_image", "pattern_spec", "mat_class", "sub_type",
-              "mat_type", "part_name")
+              "mat_type", "part_name", "has_alpha", "pattern_wh", "erase_old_print",
+              "linear", "cyl_wrap", "cyl_wrap_k", "part_names", "translucent")
 
 
 def merge_raw_group_fields(groups: List[Dict[str, Any]],

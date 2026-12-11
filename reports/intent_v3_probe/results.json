@@ -1,0 +1,10 @@
+[
+ {
+  "arm": "v3",
+  "ok": true,
+  "wall": 51.9,
+  "pipeline": "intent_v3",
+  "prompt_chars": 2604,
+  "n_calls": 1
+ }
+]

@@ -1,0 +1,72 @@
+Edit image 1 — the sneaker in the studio product photo — by
+re-covering ONLY its smooth leather upper panels with the knitted textile shown in image 2.
+
+Image 1 = geometry and identity authority: keep the exact shoe silhouette, low-profile
+proportion, side-profile camera angle, every panel geometry and stitch line, the sole/cupsole
+with its embossing and grooves, the heel counter, all laces, the lining, logos and hardware,
+the cast shadow and the studio background, all pixel-faithful.
+
+Image 2 = the SAME piece of cloth to be laid onto the upper. Its motif is the fabric's identity
+and must transfer UNCHANGED — treat image 2 as a real swatch of this textile cut and scaled to
+fit the panel, never as a loose style reference to reinterpret. Image 2 is a macro close-up, so
+shrink the WHOLE motif uniformly to real shoe size; but the pattern itself — its structure,
+stitch shapes, two-tone contrast and internal proportions — must be identical to image 2.
+
+CRITICAL — FABRIC FIDELITY (do not redesign the knit):
+Keep every defining feature of the swatch's motif exactly as in image 2:
+• the same alternating structure of dark charcoal stitch columns and plump cream loop bands;
+• the SAME stitch shape inside each dark column — fine stitched dot-and-dash marks, never
+  solid bars, never beads, never a printed line;
+• the SAME two-tone contrast — the dark columns must stay as dark and as clearly separated from
+  the cream as in image 2, never fade into the cream, never wash out to pale grey;
+• the SAME width ratio between one dark column and the adjacent cream loop band;
+• the same raised, pillowy loop shape with its soft fuzzy halo and the fine recessed shadow
+  between loops.
+Do NOT redraw the motif coarser, do NOT reduce it to a few bold stripes, do NOT invent extra
+rows or denser ribs than the swatch itself would give at this scale, and do NOT simplify or
+change the stitch pattern. The number of columns across the shoe must follow ONLY from image 2's
+own proportions scaled down — never a value picked to look "right". Individual loops read as
+fine texture at this viewing distance — never a flat repeating bitmap, never tiling seams.
+
+KNIT STRUCTURE (this is real knitted fabric, not a printed pattern):
+The dark rib columns sit RECESSED between the raised cream loop bands; deepen the shadow inside
+the recessed channels so the relief is tangible but do not alter their colour or stitch pattern.
+The rib columns run vertically — perpendicular to the sole line, parallel to the heel axis — and
+stay continuous across adjacent panels, so the upper reads as one piece of knitting rather than
+patched pieces. The motif bends, wraps and foreshortens naturally over the toe curve, the lateral
+bulge and the heel radius, compressing with perspective where the form turns away — the pattern
+may compress, but it must never change its kind. Where the knit meets the sole, collar and heel
+counter, terminate it with a visible cut fabric edge, a slight rolled thickness and a faint
+stray-fibre halo. Add only a thin layer — keep the exact slim silhouette, do not inflate,
+fatten or round off the shape.
+
+SURFACE OPTICS:
+Remove the smooth semi-gloss leather sheen and its soft mirror reflections. Knit is
+light-absorbing and matte — broad soft tonal falloff, fine shadow sinking between the loops,
+only a faint fibrous rim light on the loop tips where they catch the source. Keep the original
+lighting direction, quality and intensity unchanged.
+
+EMBROIDERY / DECALS — MUST SURVIVE INTACT (same-colour motifs are the #1 failure mode):
+Any character, embroidered patch, printed decal or logo already on the upper — keep its exact
+position, size, angle, colour saturation and count. Re-render it as satin-stitch embroidery
+sitting ON TOP of the new knit, with embroidery threads clearly piercing the loops and the knit
+fibres parting and slightly compressed along each stitch line. Immediately under every motif,
+flatten the knit into a LOW-PILE GROUND so a white or light character face and its fine dark
+outline stitching stay crisply readable against the cream yarn — no fuzzy halo over the
+outlines, no blurred or melted edges, no colour mixing between the cream yarn and the stitching,
+no lost or warped shapes.
+
+LOCKED ZONE (pixel-faithful to image 1): the sole/cupsole and its embossed lettering, panel
+grooves and the stitch line along the sole edge; the heel counter; every lace and its exact
+threading path and knot; the lining inside the collar; every stitch line and needle-sewn detail
+including the toe-cap seam; the background and the soft contact shadow. IMPORTANT — if any lace,
+strap or trim is itself fuzzy or fluffy pile, it is PILE, not knit: keep its soft pile texture
+and never convert it into the cream knit. The cream upper and the cream sole are nearly the same
+colour — do not let colour similarity merge them; the knit stays only on the leather upper
+panels, anchored to named parts and seam lines rather than to colour.
+
+Absolutely no knit spilling onto the cupsole, heel counter, laces, lining or background; no dark
+rib lines bleeding onto the sole or the embroidery; no smooth leather remaining anywhere on the
+upper; no sticker-like flat overlay; no paint-bucket recolour; no oversized graphic blocks; no
+tiling seams. Render as photorealistic commercial product photography at the same sharpness and
+micro-contrast as image 1.

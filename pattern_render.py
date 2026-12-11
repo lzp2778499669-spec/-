@@ -30,6 +30,18 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageFilter
 
+# 线性空间工具：输入/输出均为 0..1 浮点（与 color_render 的 sRGB 变换同一曲线，
+# 但这里是 0..1 口径；color_render.to_linear 吃的是 0..255，勿混用）。
+def _srgb01_to_linear(x: np.ndarray) -> np.ndarray:
+    x = np.clip(x, 0.0, 1.0)
+    return np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+
+
+def _linear_to_srgb01(x: np.ndarray) -> np.ndarray:
+    x = np.clip(x, 0.0, 1.0)
+    s = np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1.0 / 2.4) - 0.055)
+    return np.clip(s, 0.0, 1.0)
+
 # 优先复用仓库内的 color_material.py；独立运行时回退到内置镜像预设
 try:
     from color_material import COLOR_CLASSES, DEFAULT_CLASS  # type: ignore
@@ -340,6 +352,31 @@ def _mask_bbox(mask_f: np.ndarray, thresh: float = 0.05) -> Optional[Tuple[int, 
 
 
 # ---------------------------------------------------------------------------
+# 二期：旧印花压平（erase_old_print）
+# ---------------------------------------------------------------------------
+def flatten_existing_print(roi_rgb: np.ndarray, roi_m: np.ndarray,
+                           radius_px: float = 18.0, strength: float = 0.85) -> np.ndarray:
+    """把选区里旧印花的中高频明暗反差压平，只保留大跨度立体光影。
+
+    旧印花是「反照率差异」，不是「光照差异」。若原选区带大面积高对比旧图案
+    （条纹/格子/大 Logo），decompose_shoe_region 会把旧印花的明暗轮廓当成
+    「鞋面光影」乘到新图案上 → 旧图案透出。用大半径保边滤波估计局部基色，
+    再把像素拉向基色，即可在不破坏皮革颗粒的前提下抹掉旧图案轮廓。
+
+    radius_px: 保边滤波半径（像素）；strength: 最多压多少（0.85=保留 15% 原感）。
+    """
+    out = roi_rgb.copy()
+    if radius_px <= 0 or strength <= 0:
+        return out
+    # 用大半径高斯Blur 近似「保边基色」：低频跨度 >> 印花周期，印花被平均掉，
+    # 但大尺度鞋面起伏（鞋头弧度/侧帮明暗）保留。
+    base = np.stack([_blur_f32(roi_rgb[..., c], radius_px) for c in range(3)], axis=-1)
+    w = np.clip(roi_m, 0.0, 1.0)[..., None] * float(np.clip(strength, 0.0, 1.0))
+    out = out * (1.0 - w) + base * w
+    return np.clip(out, 0.0, 1.0).astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
 # 核心 1：从原鞋图单图提取物理层（无需任何 PBR 贴图）
 # ---------------------------------------------------------------------------
 def decompose_shoe_region(
@@ -370,6 +407,12 @@ def decompose_shoe_region(
     roi_m = mask_f[ry0:ry1, rx0:rx1]
     rh, rw = roi_m.shape
     short_side = max(16, min(rh, rw))
+
+    # 二期：旧印花压平（erase_old）—— 必须在提取 shading 之前做，
+    # 否则旧印花的明暗轮廓会被当成「鞋面光影」乘到新图案上。
+    if params.get("erase_old_print"):
+        er = max(6.0, min(40.0, short_side * 0.06))
+        roi_rgb = flatten_existing_print(roi_rgb, roi_m, radius_px=er, strength=0.85)
 
     luma = _rgb_to_luma(roi_rgb)
     sat = _rgb_to_sat(roi_rgb)
@@ -463,7 +506,8 @@ def _get_cached_layers(
         return decompose_shoe_region(base_rgb01, mask_f, params)
     key = (
         f"{_fast_hash(base_rgb01)}:{_fast_hash(mask_f)}:"
-        f"{params['mat_class']}:{params['sub_type']}"
+        f"{params['mat_class']}:{params['sub_type']}:"
+        f"erase={int(bool(params.get('erase_old_print')))}"
     )
     hit = _LAYER_CACHE.get(key)
     if hit is not None:
@@ -528,6 +572,23 @@ def _warp_pattern_to_roi(
     # 映射到图案像素坐标 [0, pw) x [0, ph)
     u = (lx / target_w + 0.5) * pw
     v = (ly / target_h + 0.5) * ph
+
+    # 二期开关：asin 圆柱包裹（spec["cyl_wrap"]=True 开启，默认关）。
+    # 图案贴在弧面上时，横跨曲面方向会透视压缩；用 asin 参数化近似，
+    # 比「距离变换估法线 + 明暗积分」稳（后者已实测会把图案抹花）。
+    # u_norm ∈ [-1,1] 是横跨包裹轴的归一化坐标，k 是曲率强度。
+    cyl_wrap = bool(spec.get("cyl_wrap", False))
+    if cyl_wrap:
+        try:
+            k = float(spec.get("cyl_wrap_k", 0.55))
+            k = max(0.05, min(1.35, k))
+            u_norm = np.clip(lx / max(1.0, target_w * 0.5), -1.0, 1.0)
+            theta = np.arcsin(u_norm) * k
+            u_wrapped = np.sin(theta) / max(1e-6, np.sin(k))
+            # u_wrapped 与 u_norm 同为 [-1,1] 区间；替换横向采样坐标
+            u = (u_wrapped * 0.5 + 0.5) * pw
+        except Exception:                                       # noqa: BLE001
+            pass
 
     pat_arr = np.asarray(pat_rgba, dtype=np.float32) / 255.0
 
@@ -613,8 +674,12 @@ def _apply_material_physics_to_pattern(
     pat_a: np.ndarray,
     params: Dict[str, Any],
     spec: Dict[str, Any],
-) -> np.ndarray:
-    """将几何对齐后的图案按材质物理特性融进原鞋 ROI。"""
+) -> tuple:
+    """将几何对齐后的图案按材质物理特性融进原鞋 ROI。
+
+    返回 (out_roi, eff_alpha)：eff_alpha 是「真正可见图元」的融合权重
+    （选区 × 图案 alpha × 透明度 × 扣孔洞），成片阶段据此做 motif 级精确合成。
+    """
     roi_rgb = layers["roi_rgb"]
     roi_m = layers["roi_m"]
     shading = layers["shading"]
@@ -622,6 +687,13 @@ def _apply_material_physics_to_pattern(
     spec_layer = layers["spec_layer"]
     holes = layers["holes"]
     edge_ao = layers["edge_ao"]
+
+    # 透明底快速渲染：材质图只用于"选这个效果"，绝不把它的像素贴上去。
+    # 这里把图案 alpha 改成整选区满覆盖，后面用原鞋 ROI 自己重建透明橡胶反照率。
+    translucent = bool(spec.get("translucent"))
+    if translucent:
+        rim = np.clip(roi_m - _blur_f32(roi_m, 5.0), 0.0, 1.0)
+        pat_a = np.ones_like(roi_m)
 
     # 1. 材质微位移（荔枝纹/织纹随颗粒起伏）
     pat_rgb, pat_a = _apply_micro_displacement(
@@ -644,28 +716,73 @@ def _apply_material_physics_to_pattern(
         # 纤维吸墨：轻微压缩极端纯白/纯黑，模拟墨水渗入材质
         pat_styled = pat_styled * (1.0 - ink_absorb * 0.45) + 0.12 * ink_absorb
 
+    # 透明橡胶快速渲染：完全不用材质图像素，把原鞋底自身的颜色/材质转成透明橡胶。
+    # 做法：从原图反照率（roi_rgb / 原光照）取出鞋底结构与缝线的明暗，
+    # 去饱和抬亮成冰透冷白，再乘回原光照 —— 结构、光影、缝线都是原鞋的，
+    # 只是材质从"不透明橡胶"变成"透明冰胶"。厚处（中心）稍深，薄边（内缘）更清亮。
+    if translucent:
+        orig_albedo = np.clip(roi_rgb / np.maximum(shading[..., None], 0.32), 0.0, 1.0)
+        detail = _rgb_to_luma(orig_albedo)[..., None]
+        glass = 0.70 + 0.30 * detail
+        pat_styled = np.clip(glass * np.array([0.94, 0.97, 1.0], dtype=np.float32), 0.0, 1.0)
+        pat_styled = pat_styled * (1.0 - 0.10 * (1.0 - rim[..., None]))
+
+    # 二期开关：线性空间着色（默认关，spec["linear"]=True 开启）。
+    # 与色系替换统一口径：反照率 × 光照 + 镜面必须在线性光下做，
+    # sRGB 直接乘加会让深色图案中间调发灰、暗部压暗过度。
+    linear_mode = bool(spec.get("linear", False))
+
     # 4. 混合模式（默认 normal 覆盖；可选 multiply 适合白底水彩）
     blend_mode = str(spec.get("blend_mode", "normal")).strip().lower()
+    if translucent:
+        blend_mode = "normal"       # 透明橡胶是换材质，不是正片叠底印花
     if blend_mode == "multiply":
-        # 将原图反照率估算为 roi_rgb / shading 后做正片叠底
-        orig_albedo = np.clip(roi_rgb / np.maximum(shading[..., None], 0.25), 0.0, 1.0)
-        pat_styled = orig_albedo * pat_styled
+        if linear_mode:
+            # 线性空间正片叠底：先把两侧都转到线性，避免 sRGB 叠底压暗过度
+            pat_lin = _srgb01_to_linear(np.clip(pat_styled, 0.0, 1.0))
+            roi_lin = _srgb01_to_linear(np.clip(roi_rgb, 0.0, 1.0))
+            orig_albedo = np.clip(roi_lin / np.maximum(shading[..., None], 0.25), 0.0, 1.0)
+            pat_styled = _linear_to_srgb01(orig_albedo * pat_lin)
+        else:
+            # 将原图反照率估算为 roi_rgb / shading 后做正片叠底
+            orig_albedo = np.clip(roi_rgb / np.maximum(shading[..., None], 0.25), 0.0, 1.0)
+            pat_styled = orig_albedo * pat_styled
 
     # 5. 施加宏观立体光影 + 微观凹凸起伏 + 内缘 AO
     bump_k = float(params.get("bump_strength", 1.0)) * float(params.get("relief", 0.55)) * 2.2
+    if translucent:
+        bump_k *= 0.45              # 玻璃/TPU 表面平滑，不该有皮革那种强凹凸
     bump_factor = np.clip(1.0 + l_micro * bump_k, 0.55, 1.45)
-    lit_pattern = pat_styled * (shading * bump_factor * edge_ao)[..., None]
 
-    # 6. 暗部略加饱和、亮部略去饱和（与 color_material 物理一致）
-    shadow_w = np.clip(1.0 - shading, 0.0, 0.6) * float(params.get("shadow_sat", 0.4)) * 0.35
-    high_w = np.clip(shading - 1.0, 0.0, 0.5) * float(params.get("high_sat", 0.3)) * 0.35
-    lit_luma = _rgb_to_luma(lit_pattern)[..., None]
-    lit_pattern = lit_luma + (lit_pattern - lit_luma) * (1.0 + shadow_w[..., None] - high_w[..., None])
+    if linear_mode:
+        # 光照项（shading / bump / AO）本来就是线性乘法因子，直接乘线性反照率
+        pat_lin = _srgb01_to_linear(np.clip(pat_styled, 0.0, 1.0))
+        lit_lin = pat_lin * (shading * bump_factor * edge_ao)[..., None]
+        # 6. 暗部加饱和 / 亮部去饱和（在线性空间做，物理口径与色系一致）
+        shadow_w = np.clip(1.0 - shading, 0.0, 0.6) * float(params.get("shadow_sat", 0.4)) * 0.35
+        high_w = np.clip(shading - 1.0, 0.0, 0.5) * float(params.get("high_sat", 0.3)) * 0.35
+        lit_luma = _rgb_to_luma(lit_lin)[..., None]
+        lit_lin = lit_luma + (lit_lin - lit_luma) * (1.0 + shadow_w[..., None] - high_w[..., None])
+        # 7. 镜面在线性空间叠加，最后统一转回 sRGB
+        spec_tint = float(params.get("spec_tint", 0.15))
+        spec_color = (1.0 - spec_tint) * 1.0 + spec_tint * pat_lin
+        lit_lin = lit_lin + _srgb01_to_linear(np.clip(spec_layer, 0.0, 1.0)) * spec_color
+        lit_pattern = _linear_to_srgb01(lit_lin)
+    else:
+        lit_pattern = pat_styled * (shading * bump_factor * edge_ao)[..., None]
+        # 6. 暗部略加饱和、亮部略去饱和（与 color_material 物理一致）
+        shadow_w = np.clip(1.0 - shading, 0.0, 0.6) * float(params.get("shadow_sat", 0.4)) * 0.35
+        high_w = np.clip(shading - 1.0, 0.0, 0.5) * float(params.get("high_sat", 0.3)) * 0.35
+        lit_luma = _rgb_to_luma(lit_pattern)[..., None]
+        lit_pattern = lit_luma + (lit_pattern - lit_luma) * (1.0 + shadow_w[..., None] - high_w[..., None])
+        # 7. 叠加原鞋镜面高光层（永远盖在图案最上方）
+        spec_tint = float(params.get("spec_tint", 0.15))
+        spec_color = (1.0 - spec_tint) * 1.0 + spec_tint * pat_styled
+        lit_pattern = lit_pattern + spec_layer * spec_color
 
-    # 7. 叠加原鞋镜面高光层（永远盖在图案最上方）
-    spec_tint = float(params.get("spec_tint", 0.15))
-    spec_color = (1.0 - spec_tint) * 1.0 + spec_tint * pat_styled
-    lit_pattern = lit_pattern + spec_layer * spec_color
+    # 透明橡胶：内缘提亮，模拟玻璃/TPU 薄边的亮线（大致效果即可）
+    if translucent:
+        lit_pattern = lit_pattern + (rim * roi_m * 0.16)[..., None]
 
     # 8. 透明 PNG 边缘微油墨厚度感（丝网印/胶印可选）
     emboss_k = float(params.get("ink_emboss", 0.0))
@@ -682,8 +799,15 @@ def _apply_material_physics_to_pattern(
     eff_alpha = roi_m * pat_a * opacity * (1.0 - holes)
     eff_alpha3 = np.clip(eff_alpha, 0.0, 1.0)[..., None]
 
-    out_roi = roi_rgb * (1.0 - eff_alpha3) + np.clip(lit_pattern, 0.0, 1.0) * eff_alpha3
-    return np.clip(out_roi, 0.0, 1.0).astype(np.float32)
+    if linear_mode:
+        # 与底图的混合也在线性空间完成，避免 sRGB 直混发灰
+        roi_lin = _srgb01_to_linear(np.clip(roi_rgb, 0.0, 1.0))
+        lit_lin = _srgb01_to_linear(np.clip(lit_pattern, 0.0, 1.0))
+        out_lin = roi_lin * (1.0 - eff_alpha3) + lit_lin * eff_alpha3
+        out_roi = _linear_to_srgb01(out_lin)
+    else:
+        out_roi = roi_rgb * (1.0 - eff_alpha3) + np.clip(lit_pattern, 0.0, 1.0) * eff_alpha3
+    return np.clip(out_roi, 0.0, 1.0).astype(np.float32), np.clip(eff_alpha, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -694,7 +818,8 @@ def render_pattern_regions(
     groups: List[Dict[str, Any]],
     max_side: Optional[int] = None,
     use_cache: bool = True,
-) -> Image.Image:
+    return_masks: bool = False,
+):
     """
     渲染所有图案选区，返回与 base_img 同比例（或按 max_side 缩放）的 RGB 图像。
 
@@ -709,6 +834,9 @@ def render_pattern_regions(
           * "occluder_mask" (可选): 鞋带/扣件等遮挡掩码（1=遮挡物，自动扣除）
       - max_side: 预览传 960 实现 50~150ms 极速出图；最终生成传 None 保持原图全分辨率
       - use_cache: 是否启用原鞋物理层 LRU 缓存
+      - return_masks: True 时返回 (img, masks)，masks[i] 是第 i 组的 motif 级
+        有效融合权重图（L，0~255）；同时回写 g["_eff_mask"]。默认 False，
+        现有 /api/pattern_preview 与锚点调用不改签名即可工作。
     """
     base_rgb = base_img.convert("RGB")
     orig_w, orig_h = base_rgb.size
@@ -725,6 +853,7 @@ def render_pattern_regions(
 
     base_arr = np.asarray(work_img, dtype=np.float32) / 255.0
     canvas = base_arr.copy()
+    eff_masks: List[Image.Image] = []
 
     for g in groups:
         pat_src = g.get("pattern") or g.get("pattern_image") or g.get("fabric")
@@ -785,6 +914,10 @@ def render_pattern_regions(
             mat_class=g.get("mat_class", ""),
             sub_type=g.get("sub_type", g.get("mat_type", "")),
         )
+        # 二期开关：erase_old_print 影响物理层分解（旧印花压平），
+        # 必须进 cache key，否则开/关切换会命中同一缓存导致行为不生效。
+        params["erase_old_print"] = bool(
+            spec.get("erase_old_print", False) or g.get("erase_old_print", False))
 
         # 1. 提取或命中原鞋选区物理层缓存
         layers = _get_cached_layers(base_arr, mask_f, params, use_cache=use_cache)
@@ -798,12 +931,35 @@ def render_pattern_regions(
         )
 
         # 3. 施加材质物理表现并写回画布
-        out_roi = _apply_material_physics_to_pattern(layers, pat_rgb, pat_a, params, spec)
+        out_roi, eff_alpha = _apply_material_physics_to_pattern(
+            layers, pat_rgb, pat_a, params, spec)
         rx0, ry0, rx1, ry1 = layers["roi"]
         canvas[ry0:ry1, rx0:rx1] = out_roi
 
+        # 3b. 暴露 motif 级有效融合权重（原图全分辨率），供成片阶段精确合成。
+        if return_masks:
+            full_m = np.zeros((orig_h, orig_w), dtype=np.float32)
+            # eff_alpha 在 work 分辨率的 ROI 局部坐标下；先还原到 work 全幅，
+            # 若预览降采样过再放大回原图尺寸。
+            work_m = np.zeros((work_h, work_w), dtype=np.float32)
+            work_m[ry0:ry1, rx0:rx1] = eff_alpha
+            if scale_ratio != 1.0:
+                full_m = np.asarray(
+                    Image.fromarray(np.clip(work_m * 255.0, 0, 255).astype(np.uint8), "L")
+                    .resize((orig_w, orig_h), Image.Resampling.BILINEAR),
+                    dtype=np.float32) / 255.0
+            else:
+                full_m = work_m
+            m_img = Image.fromarray(
+                np.clip(full_m * 255.0, 0, 255).astype(np.uint8), "L")
+            eff_masks.append(m_img)
+            g["_eff_mask"] = m_img
+
     out_u8 = np.clip(canvas * 255.0, 0, 255).astype(np.uint8)
-    return Image.fromarray(out_u8, mode="RGB")
+    out_img = Image.fromarray(out_u8, mode="RGB")
+    if return_masks:
+        return out_img, eff_masks
+    return out_img
 
 
 # ---------------------------------------------------------------------------
@@ -817,11 +973,18 @@ def pattern_post_recompose(
     mat_class: str = DEFAULT_CLASS,
     sub_type: str = "",
     detail_reinject: float = 0.55,
+    motif_mask: Image.Image | None = None,
+    opacity: float = 1.0,
 ) -> Image.Image:
-    """
-    AI 精修完成后调用：
-    1. 检测 AI 是否把原鞋高频纹理（荔枝纹/帆布纹）画平，按材质权重回注高频细节。
-    2. 严格锁定选区外像素为原鞋图，杜绝选区外串色/模糊。
+    """AI 精修完成后调用（图案成片保险丝）：
+
+    1. 检测 AI 是否把原鞋高频纹理画平，按材质权重回注高频细节。
+    2. motif 级精确合成：用 motif_mask（真正可见图元）而非整块选区做混合，
+       透明 PNG 的 motif 之外 100% 保留原图；并在**线性空间**混合，避免 sRGB 直混发灰。
+    3. 选区外 100% 硬冻结为原鞋图。
+
+    motif_mask=None 时退化为原来的「整块选区混合」，老调用方零影响。
+    opacity 是前端滑块值：即使 AI 没看懂施工单，也能在成片阶段精确落实透明度。
     """
     w, h = orig_img.size
     orig = np.asarray(orig_img.convert("RGB"), dtype=np.float32) / 255.0
@@ -848,9 +1011,54 @@ def pattern_post_recompose(
         reinject = np.clip((orig_hi - ai_hi * 0.5) * boost * float(params.get("relief", 0.6)), -0.18, 0.18)
         ai = np.clip(ai + reinject[..., None], 0.0, 1.0)
 
-    # 选区边缘 2px 羽化回贴，选区外 100% 硬冻结为原图
+        # ---- 色彩一致性校正 ----
+        # AI 独立把图案映射到 3D 鞋面时容易犯的错：
+        #   · 把选区整体画得比鞋面亮（白花花高亮斑块）
+        #   · 把选区整体画得比鞋面暗（偏脏偏灰）
+        #   · 丢掉鞋面本身的明暗起伏（整片平涂）
+        # 校正策略：只调亮度（Luma），不改色彩（Chroma）。
+        # 在 mask 内把 AI 图的亮度直方图对齐到原图同区域 ——
+        # 均值对齐 → 消除整体偏亮/偏暗；标准差对齐 → 保留鞋面的明暗起伏。
+        # 只做 Luma 通道所以图案本身颜色（floral/geometric）完全不受影响。
+        _orig_l_valid = orig_l[valid]
+        _ai_l_valid = _rgb_to_luma(ai)[valid]
+        _o_mu, _o_sd = float(_orig_l_valid.mean()), float(_orig_l_valid.std()) + 1e-6
+        _a_mu, _a_sd = float(_ai_l_valid.mean()), float(_ai_l_valid.std()) + 1e-6
+        if _a_sd > 0.005:  # AI 真的画了点东西（不是全白/全平）
+            _gain = min(1.3, max(0.5, _o_sd / _a_sd))   # 防止极端放大/缩小
+            _bias = _o_mu - _a_mu * _gain               # 亮度偏移量
+            # 只在 mask 内应用，用羽化过的权重图避免硬边界
+            _w = np.clip(_blur_f32(m, 2.0), 0.0, 1.0)
+            _ai_l_all = _rgb_to_luma(ai)
+            _ai_l_fix = np.clip(_ai_l_all * _gain + _bias, 0.0, 1.0)
+            # 亮度替换：只改 L 通道，R/G/B 按比例缩放保证色彩不变
+            _ratio = np.where(_ai_l_all > 1e-4,
+                              _ai_l_fix / np.maximum(_ai_l_all, 1e-4), 1.0)
+            _ratio = np.clip(_ratio, 0.0, 2.0)  # 安全夹
+            _adj = ai * _ratio[..., None]
+            ai = ai * (1.0 - _w[..., None]) + _adj * _w[..., None]
+            ai = np.clip(ai, 0.0, 1.0)
+
+    # motif 级混合权重：有 motif_mask 用它（图元级精确），否则退回整块选区。
+    if motif_mask is not None:
+        mm = np.asarray(
+            motif_mask.convert("L").resize((w, h), Image.Resampling.BILINEAR),
+            dtype=np.float32) / 255.0
+        mix = np.clip(_blur_f32(mm, 0.8), 0.0, 1.0)
+        mix = mix * float(np.clip(opacity, 0.0, 1.0))
+    else:
+        # 老路径：整块选区 + 2px 羽化，不含 opacity（保持改造前行为）
+        mix = np.clip(_blur_f32(m, 1.2), 0.0, 1.0)
+
+    # 线性空间混合：sRGB 直混会发灰，颜色物理必须在线性光下做。
+    base_lin = _srgb01_to_linear(orig)
+    ai_lin = _srgb01_to_linear(ai)
+    out_lin = base_lin * (1.0 - mix[..., None]) + ai_lin * mix[..., None]
+    out = _linear_to_srgb01(out_lin)
+
+    # 选区外 100% 硬冻结为原图（motif_mask 可能小于选区，但选区外永远锁死）
     m_soft = np.clip(_blur_f32(m, 1.2), 0.0, 1.0)[..., None]
-    out = orig * (1.0 - m_soft) + ai * m_soft
+    out = orig * (1.0 - m_soft) + out * m_soft
     return Image.fromarray(np.clip(out * 255.0, 0, 255).astype(np.uint8), mode="RGB")
 
 

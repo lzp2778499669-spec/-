@@ -1,0 +1,762 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>分类预设提示词清单</title>
+<style>
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;max-width:980px;margin:32px auto;padding:0 20px;color:#222;line-height:1.6}
+h1{font-size:22px;margin-bottom:4px} .sub{color:#666;font-size:13px;margin-bottom:24px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:28px}
+th,td{border:1px solid #ddd;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f4f4f4} td.code{font-family:Consolas,monospace;font-size:12px}
+.card{border:1px solid #ddd;border-radius:10px;margin-bottom:14px;overflow:hidden}
+.chd{padding:11px 14px;background:#fafafa;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.chd:hover{background:#f0f0f0} .chd b{font-size:15px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#e8f0fe;color:#1a5; margin-left:8px}
+.tag.two{background:#fde8e8;color:#b33}
+.body{display:none;padding:14px;border-top:1px solid #eee}
+.body.open{display:block}
+.meta{font-size:12px;color:#666;margin-bottom:10px}
+pre{white-space:pre-wrap;word-break:break-word;font-family:Consolas,"Courier New",monospace;font-size:12px;background:#f7f7f7;border:1px solid #eee;border-radius:6px;padding:12px;margin:8px 0 16px}
+.lbl{font-size:12px;font-weight:600;color:#444;margin-top:10px}
+</style></head><body>
+<h1>分类预设提示词清单</h1>
+<div class="sub">共 11 类 · 数据来源 material_kb/gen_policy.json · 点分类名展开查看完整提示词原文</div>
+<table><tr><th>分类键</th><th>中文</th><th>识别/说明</th><th>链路</th><th>4图提示词</th><th>2图提示词</th></tr>
+<tr><td class='code'>default</td><td>兜底</td><td>未识别 / 其它材质的兜底写法</td><td class='code'>four_image</td><td>3585 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>leather</td><td>皮革</td><td>皮革裁片边界复杂，保留 4 图 mask 约束</td><td class='code'>four_image</td><td>3585 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>suede</td><td>麂皮</td><td>麂皮：短绒面，无镜面高光</td><td class='code'>four_image</td><td>3559 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>patent</td><td>漆皮</td><td>漆皮：锐利镜面高光</td><td class='code'>four_image</td><td>3614 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>pu</td><td>人造革</td><td>人造革：细密均匀粒面</td><td class='code'>four_image</td><td>3441 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>rubber</td><td>橡胶</td><td>橡胶：哑光模压微纹理</td><td class='code'>four_image</td><td>3459 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>mesh</td><td>网布</td><td>网布：真实开孔， holes 可见</td><td class='code'>four_image</td><td>3515 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>canvas</td><td>帆布</td><td>帆布：粗纱平纹/斜纹交织</td><td class='code'>four_image</td><td>3543 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>denim</td><td>牛仔</td><td>牛仔：斜纹纹路，经纬异色</td><td class='code'>four_image</td><td>3530 字符</td><td>— 字符</td></tr>
+<tr><td class='code'>fur</td><td>毛绒</td><td>毛绒：立体单根毛丝、暗缝、飞毛</td><td class='code'>two_image</td><td>4664 字符</td><td>2604 字符</td></tr>
+<tr><td class='code'>knit</td><td>针织</td><td>针织：提花线圈、同色刺绣、款式一致</td><td class='code'>two_image</td><td>4136 字符</td><td>5618 字符</td></tr>
+</table>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>兜底 <span style="font-size:12px;color:#888">default</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">未识别 / 其它材质的兜底写法 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3585 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its leather upper panels, using the leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and grain structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the leather
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale leather panel and a cream mesh panel can have close values, so never
+group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-leather panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS: the grain must wrap the true 3D curvature of each panel — nodule
+scale reads larger and clearer on flat areas, and compresses, stretches and foreshortens
+naturally across curves, heel radii and side bulges. Keep the grain at a realistic scale for
+this viewing distance: clearly legible but never oversized, never tiled, never repeating as a
+flat pattern. There is NO motif grid — grain size follows the swatch, spacing stays irregular,
+varied granule size, wandering rows, never aligned into a regular lattice or honeycomb. At every
+panel junction add a natural pressed-edge shadow and a slight rolled thickness so the new
+leather meets the mesh, the laces, the sole and the stitching convincingly — a seam is two
+edges with thickness, not a soft gradient. Any logo or eyelet must sit ON TOP of the new leather
+with correct contact shadow and unchanged metal sparkle — give it an explicit layer position
+so it is not dissolved as a colour patch. Every stitch line is a reference: the grain runs
+around it, never over it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+grain natural and irregular, not tiled or lattice-shaped? boundaries read as real seams with
+thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>皮革 <span style="font-size:12px;color:#888">leather</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">皮革裁片边界复杂，保留 4 图 mask 约束 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3585 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its leather upper panels, using the leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and grain structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the leather
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale leather panel and a cream mesh panel can have close values, so never
+group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-leather panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS: the grain must wrap the true 3D curvature of each panel — nodule
+scale reads larger and clearer on flat areas, and compresses, stretches and foreshortens
+naturally across curves, heel radii and side bulges. Keep the grain at a realistic scale for
+this viewing distance: clearly legible but never oversized, never tiled, never repeating as a
+flat pattern. There is NO motif grid — grain size follows the swatch, spacing stays irregular,
+varied granule size, wandering rows, never aligned into a regular lattice or honeycomb. At every
+panel junction add a natural pressed-edge shadow and a slight rolled thickness so the new
+leather meets the mesh, the laces, the sole and the stitching convincingly — a seam is two
+edges with thickness, not a soft gradient. Any logo or eyelet must sit ON TOP of the new leather
+with correct contact shadow and unchanged metal sparkle — give it an explicit layer position
+so it is not dissolved as a colour patch. Every stitch line is a reference: the grain runs
+around it, never over it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+grain natural and irregular, not tiled or lattice-shaped? boundaries read as real seams with
+thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>麂皮 <span style="font-size:12px;color:#888">suede</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">麂皮：短绒面，无镜面高光 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3559 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the suede swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (suede / napped leather): the surface is a
+dense, short, velvety nap — a fine uniform fuzz standing only a fraction of a millimetre proud
+of the panel — NOT pebbled grain, NOT long fur, NOT a smooth hide. There is no mirror highlight:
+light is absorbed and breaks into a soft, broad sheen that shifts with the nap direction, with
+subtle tonal patches where the nap lies one way or another. Keep the nap direction consistent
+with the swatch and flowing with the panel, and let it lie denser at seam edges. Colour reads
+slightly deeper where the nap is compressed and lighter where it catches the light; never paint
+hard specular dots or glossy streaks. At every panel junction the suede meets the neighbouring
+material with a soft but definite edge and a faint rolled thickness, never a gradient bleed.
+Any logo or eyelet sits ON TOP with its own contact shadow and unchanged metal sparkle. Every
+stitch line stays visible on top of the nap on both sides; the nap parts slightly along it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>漆皮 <span style="font-size:12px;color:#888">patent</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">漆皮：锐利镜面高光 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3614 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the patent leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (patent / vernished leather): the surface is
+smooth, glassy and high-gloss with a clear coat — long, sharp, continuous mirror streaks and a
+crisp highlight that follows the panel&#x27;s curvature, NOT pebbled grain, NOT matte, NOT a fuzzy
+nap. Keep the swatch&#x27;s exact colour and the glassy sheen intensity; the highlight is a narrow,
+well-defined band that bends with the form and breaks at seams, not a broad soft glow. Reflections
+must belong to the studio light already in Figure 1 — do not invent new lamps, windows or
+coloured reflections. Keep the surface perfectly smooth at this viewing distance: no orange-peel
+bumps, no grain nodules, no tiling, no scratches unless the swatch has them. At every panel
+junction the patent leather has a crisp edge with a thin bright rim and a pressed contact shadow;
+never let the gloss bleed onto the mesh, laces, sole or background. Any logo or eyelet sits ON TOP
+with an unchanged sparkle and its own contact shadow. Every stitch line stays visible on top of
+the glossy surface on both sides.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>人造革 <span style="font-size:12px;color:#888">pu</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">人造革：细密均匀粒面 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3441 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the synthetic leather swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (synthetic / PU leather): the surface carries a
+fine, regular-but-natural grain — smaller and more even than full-grain leather, with a subtle
+uniformity that reads as manufactured, but never a perfect repeating lattice or a printed dot
+grid. Keep the grain scale and sheen exactly as the swatch: a slight, even satin glow rather than
+the deep irregular nodules of genuine hide. The texture compresses and foreshortens across
+curves and heel radii, never tiled or stretched into alignment. At every panel junction add a
+thin pressed-edge shadow and a slight rolled thickness; the synthetic skin meets the mesh, laces
+and sole as a real layered material, not a colour change. Any logo or eyelet sits ON TOP with
+correct contact shadow and unchanged metal sparkle. Every stitch line stays visible on top of the
+surface on both sides; the grain runs around it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>橡胶 <span style="font-size:12px;color:#888">rubber</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">橡胶：哑光模压微纹理 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3459 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the rubber swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (rubber / moulded): the surface is dense,
+matte-to-satin and slightly yielding, with a fine moulded micro-texture — shallow, even dimples
+or a soft matte skin — NOT leather grain, NOT glossy patent, NOT fabric weave. Light falls as a
+soft, even diffuse sheen with a faint edge roll-off; there is no sharp mirror highlight and no
+fuzzy halo. Keep the moulded texture continuous across adjacent panels and let it compress
+naturally where the form turns away; no tiling seams, no repeating emboss unless the swatch has
+it. At every panel junction the rubber meets the neighbouring material with a clean, slightly
+rounded edge and a soft contact shadow; keep the existing grooves and embossing from Figure 1
+unchanged, adding no new relief. Any logo or eyelet sits ON TOP with correct contact shadow and
+unchanged sparkle. Every stitch line stays visible on top of the rubber on both sides.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>网布 <span style="font-size:12px;color:#888">mesh</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">网布：真实开孔， holes 可见 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3515 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the open mesh swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (open knit mesh): the defining feature is OPEN
+PORES — a visible network of interlaced yarns with real holes between them, through which the
+darker inner layer or shadow is glimpsed. Keep the pores open; do NOT fill them with a flat
+print, do NOT paint the mesh as an opaque sheet, and do NOT invent new holes beyond the swatch&#x27;s
+own structure. The yarn network compresses and foreshortens across the toe curve and side bulge,
+and each yarn catches a small broken highlight along its crown while the pores stay dark. Preserve
+the mesh&#x27;s exact hole size, yarn thickness and colour contrast from the swatch. At the boundary
+with leather or synthetic panels, the mesh ends at a clean bound edge with a slight rolled
+thickness and a soft contact shadow; never let it bleed onto those panels. Any logo or eyelet
+sits ON TOP with correct contact shadow. Every stitch line stays visible on top of the mesh on
+both sides; the yarns part around it.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>帆布 <span style="font-size:12px;color:#888">canvas</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">帆布：粗纱平纹/斜纹交织 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3543 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the canvas swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (canvas / woven textile): the surface is a
+tight plain or twill weave of thick, matte yarns — a clearly readable over-under interlacing with
+a slightly coarse, dry hand, NOT a smooth leather, NOT a glossy surface, NOT an open mesh. Keep
+the weave structure, yarn thickness and colour exactly as the swatch; individual threads catch
+tiny broken highlights on their crowns while the crossings stay in soft shadow. The weave bends
+and compresses with the panel&#x27;s 3D curvature, never tiled or aligned into a perfect repeating
+grid beyond what the swatch shows. Light is absorbed with a broad soft falloff — no mirror
+highlight, no glossy sheen. At every panel junction the canvas ends with a visible cut edge, a
+slight rolled thickness and a faint stray-fibre halo; it meets leather, sole and laces as a real
+layered fabric, never a colour patch. Any logo or eyelet sits ON TOP with correct contact shadow.
+Every stitch line stays visible on top of the canvas on both sides.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>牛仔 <span style="font-size:12px;color:#888">denim</span></b><span class='tag'>4图</span></div>
+<div class="body"><div class="meta">牛仔：斜纹纹路，经纬异色 · pipeline=four_image · 4图模板=auto · 2图模板=auto · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（3530 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the denim swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (denim / twill cotton): the surface is a coarse
+cotton twill with a visible diagonal rib, dyed unevenly so the warp reads a shade lighter than
+the weft — NOT a flat uniform blue, NOT leather, NOT a glossy surface. Keep the diagonal twill
+direction, yarn coarseness and the swatch&#x27;s exact wash/fade pattern: subtle lighter wear along
+raised edges and seams, deeper indigo in recesses, no invented distress or holes. The twill
+compresses and foreshortens across curves; highlights are tiny and broken on yarn crowns, the
+overall finish is matte with a faint fibrous bloom. At every panel junction the denim ends with a
+visible cut edge, a slight rolled thickness and short stray fibres; it meets leather, sole and
+laces as a real layered fabric. Any logo, rivet or eyelet sits ON TOP with correct contact shadow
+and unchanged metal sparkle. Every stitch line — especially the characteristic contrast topstitch
+— stays visible on top of the denim on both sides.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>毛绒 <span style="font-size:12px;color:#888">fur</span></b><span class='tag'>4图</span><span class='tag two'>2图</span></div>
+<div class="body"><div class="meta">毛绒：立体单根毛丝、暗缝、飞毛 · pipeline=two_image · 4图模板=auto · 2图模板=fur · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（4664 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the fur swatch in Figure 2.
+Figure 1 = geometry and identity authority. Figure 2 = material authority, but ONLY for
+material PROPERTIES: the fur&#x27;s colour, pile length, fibre thickness and density. Figure 2 is
+a FLAT swatch photographed from above — it is a reference sample, NOT a picture to paste,
+project or tile onto the shoe. Do NOT copy Figure 2&#x27;s flat pixels onto the panels: that
+produces a printed fur image. Instead GROW the same fur fresh as real three-dimensional
+strands standing out of Figure 1&#x27;s surfaces, following each panel&#x27;s true curvature and the
+studio light, exactly as a real fur-upper shoe would be photographed.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the pile stops.
+Do not leave any part of the white area in its original colour because a seam runs through it.
+The region&#x27;s outer boundary follows the sewn construction edge, not colour similarity — a pale
+fur panel and a cream mesh panel can have close values, so never group them by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every non-fur panel (mesh, knit, textile); the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail — but a stitch running INSIDE the region stays visible while BOTH of its
+neighbouring panels still receive the fur; the background, the cast shadow, and the original
+lighting direction and intensity. Each of these is named again below in the fusion rules: a
+detail named three times (locked / fusion / avoid) is a stable boundary; a detail named once
+tends to dissolve.
+
+FUR FUSION REQUIREMENTS (this is a real three-dimensional pile, NOT a flat fuzzy picture):
+The single most important test: individual hairs must be VISIBLE as separate strands with
+their own tips — especially along the panel&#x27;s silhouette and edges, where hairs break the
+outline against the background and catch the light one by one. If the surface reads as a
+smooth fuzzy photograph with no resolvable strands or no flyaway edge, the result has FAILED.
+Build a dense mass of individual fine hairs standing proud of the panel, with real volume and
+weight. Length and direction vary between clumps — never one even, combed-flat nap. The gaps
+between clumps stay dark, and the pile casts tiny self-shadows so the surface reads as depth,
+not as printed fuzz. Light breaks into scattered glints along individual strands; there is no
+broad smooth mirror highlight. Pile compresses and follows the true 3D curvature of each panel —
+denser and shorter where the panel turns away, fuller on the flat face — and the nap direction
+flows with the panel, never a uniform top-to-bottom brush. At the panel boundary a few stray
+hairs cross onto the neighbouring panel, so the edge is soft and irregular rather than a clean
+stamped outline; still keep the neighbouring parts, the stitching and the seam position intact.
+Any logo or eyelet must sit ON TOP of the pile with correct contact shadow and unchanged metal
+sparkle — give it an explicit layer position so it is not buried in the fur. Every stitch line
+is a reference: the pile is parted around it, never painted over it, and it reads on top of the
+fur on BOTH sides of the seam.
+
+Absolutely no flat plush print, no velvet texture pasted on the panel, no paint-bucket recolour,
+no repeating tile seams, and no colour bleed onto the mesh, the laces, the sole, the background
+or the logo. Render as photorealistic commercial product photography, with the same sharpness,
+micro-contrast and detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+does the pile read as individual hairs with dark clump gaps and stray edge hairs, not a flat
+fuzzy print? boundaries soft but seams still in place?</pre>
+<div class="lbl">2 图直连提示词（2604 字符）</div><pre>Edit image 1 — the sneaker in the studio product photo — by
+covering ONLY its upper panels with the long-pile fur shown in image 2.
+
+Image 1 = geometry and identity authority: keep the exact shoe silhouette, perspective, camera
+angle, every stitch and seam, the outsole and midsole with their tread and grooves, all laces,
+straps, eyelets, logos and hardware, the cast shadow and the studio background, all pixel-faithful.
+
+Image 3 (when present) = the SAME frame as image 1 with a translucent tint marking WHERE the
+panels to be re-covered are. Use it only to locate those panels; the fur itself comes from
+image 2&#x27;s material properties, drawn fresh on image 1&#x27;s geometry.
+
+One shoe only, same frame, same camera and crop — no props, no floor, no platform, no second
+surface, no added background scene.
+
+Image 2 = material authority for PROPERTIES ONLY: colour, pile length, fibre thickness and
+density. Image 2 is a FLAT swatch photographed from above — it is a reference sample, NOT a
+picture to paste, project or tile onto the shoe. Do NOT copy its flat pixels. Instead GROW the
+same fur fresh as real three-dimensional strands standing out of the panels, following their
+curvature and the studio light.
+
+Draw visible individual hairs — separate thin strands with their own tips, standing upright
+along the INSIDE of every panel edge and the shoe&#x27;s upper outline, so the boundary reads as a
+fine irregular fur fringe rather than a clean stamped line. Keep all hairs WITHIN the upper
+panels, and TERMINATE them exactly where the upper ends: at the collar opening rim, at the
+heel-tab seam, and at the sole edge. No fibres inside the shoe opening, none curling over the
+collar edge, none on the heel tab — the lining, collar rim and heel tab keep their appearance
+exactly as in image 1. Do not draw hairs over the background,
+the sole, the laces or the straps. Hairs overlap
+and cast tiny shadows on each other; dark gaps sit between clumps; a few loose hairs lie across
+the seam edges. Length and direction vary
+between clumps — never one even combed nap, never a repeating pattern. Pile compresses where the
+panel turns away and is fuller on flat faces. Any lace, strap, eyelet or logo stays ON TOP of the
+fur with a correct contact shadow, never buried. Every stitch line stays visible on top of the
+fur on both sides.
+
+Absolutely no flat grey fuzzy picture, no printed fur texture, no velvet pasted on, no tiling,
+no paint-bucket recolour, no colour bleed onto the sole, laces, straps, logos or background.
+Render as photorealistic commercial product photography with the same sharpness as image 1.</pre>
+</div></div>
+<div class="card"><div class="chd" onclick="this.nextElementSibling.classList.toggle('open')">
+<b>针织 <span style="font-size:12px;color:#888">knit</span></b><span class='tag'>4图</span><span class='tag two'>2图</span></div>
+<div class="body"><div class="meta">针织：提花线圈、同色刺绣、款式一致 · pipeline=two_image · 4图模板=auto · 2图模板=knit · 跳过后处理=True · 飞毛=0px</div>
+<div class="lbl">4 图意图提示词（4136 字符）</div><pre>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]
+Edit Figure 1 by re-materialing ONLY its upper panels, using the knitted textile swatch in
+Figure 2. Figure 1 = geometry and identity authority. Figure 2 = material and colour authority:
+identical hue, chroma, surface sheen and surface structure to that swatch, nothing else — the
+colour words are only a semantic label, the real fidelity comes from Figure 2&#x27;s pixels.
+
+{group_figures}
+
+REPLACE ZONE: the entire white mask area of the target figure, including EVERY stitched
+sub-panel inside it — the toe box, the side quarters, the heel, and any panel divided by an
+internal seam. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the
+region: re-material the panels on BOTH sides of every internal stitch. Only the mask&#x27;s outer
+edge and the named locked parts (mesh, laces, sole, eyelets, logo) define where the material
+stops. Do not leave any part of the white area in its original colour because a seam runs
+through it. The region&#x27;s outer boundary follows the sewn construction edge, not colour
+similarity — a pale panel and a cream mesh panel can have close values, so never group them
+by colour.
+
+LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the shoe&#x27;s silhouette,
+proportion, perspective, camera angle and framing; the sole with its embossing, grooves and
+tread; every panel that is not the assigned material; the laces and their exact tying pattern;
+all metal eyelets; any logo or decorative emblem; every existing stitch line, seam and
+needle-sewn detail; the background, the cast shadow, and the original lighting direction and
+intensity. Each of these is named again below in the fusion rules: a detail named three times
+(locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve.
+
+MATERIAL FUSION REQUIREMENTS (knitted textile / jacquard): the defining feature
+is real knit structure — visible interlocking loops and, if the swatch has them, raised rib
+columns in a second tone. Treat the swatch as the SAME piece of cloth cut and scaled to the panel:
+keep its stitch shape, two-tone contrast, loop width ratio and internal proportions unchanged;
+shrink the whole motif uniformly to shoe scale, never redesign it into coarser stripes or denser
+ribs. The dark ribs sit RECESSED between raised, pillowy cream loop bands; deepen the shadow in
+those channels so the relief is tangible without changing their colour. Loops catch tiny broken
+highlights on their tips; the finish is light-absorbing and matte — no smooth semi-gloss leather
+sheen, no broad mirror reflection. The motif bends, wraps and foreshortens over the toe curve and
+heel radius and stays continuous across adjacent panels, reading as one piece of knitting.
+EMBROIDERY / DECALS — MUST SURVIVE INTACT (same-colour motifs are the #1 failure mode): any
+character, patch or logo on the upper keeps its exact position, size, angle, colour and count,
+re-rendered as satin-stitch embroidery sitting ON TOP of the knit with threads piercing the loops;
+flatten the knit into a LOW-PILE GROUND under every motif so a light face and its fine outline stay
+crisp against the yarn. At the boundary the knit ends with a visible cut edge, a slight rolled
+thickness and a faint stray-fibre halo. Any lace, strap or trim that is itself pile is PILE, not
+knit — keep its soft pile texture, never convert it to the knit.
+
+Absolutely no texture-tiling seams, no sticker-like flat overlay, no paint-bucket recolour, and
+no colour bleed onto the mesh, the laces, the sole, the background or the logo. Render as
+photorealistic commercial product photography, with the same sharpness, micro-contrast and
+detail level as the source image.
+
+{hard_lock}
+
+FINAL CHECK (silently): is the WHOLE white area covered, including the toe box and both sides
+of every internal seam — no original-colour panel left because a stitch divides it? every
+locked part — sole, laces, eyelets, logo, mesh, stitching, background — still as Figure 1?
+the surface reads as the correct material with natural, non-repeating structure? boundaries
+read as real seams with thickness?</pre>
+<div class="lbl">2 图直连提示词（5618 字符）</div><pre>Edit image 1 — the sneaker in the studio product photo — by
+re-covering ONLY its smooth leather upper panels with the knitted textile shown in image 2.
+
+Image 1 = geometry and identity authority: keep the exact shoe silhouette, low-profile
+proportion, side-profile camera angle, every panel geometry and stitch line, the sole/cupsole
+with its embossing and grooves, the heel counter, all laces, the lining, logos and hardware,
+the cast shadow and the studio background, all pixel-faithful.
+
+Image 3 (when present) = the SAME frame as image 1 with a translucent tint over the panels to be
+re-covered — a LOCATION MARKER only: never copy its tint, never treat it as a second photo or a
+finished result, and never extend knit beyond the shoe.
+
+Image 2 = the SAME piece of cloth to be laid onto the upper. Its motif is the fabric&#x27;s identity
+and must transfer UNCHANGED — treat image 2 as a real swatch of this textile cut and scaled to
+fit the panel, never as a loose style reference to reinterpret. Image 2 is a macro close-up, so
+shrink the WHOLE motif uniformly to real shoe size; but the pattern itself — its structure,
+stitch shapes, two-tone contrast and internal proportions — must be identical to image 2.
+
+CRITICAL — FABRIC FIDELITY (do not redesign the knit):
+Keep every defining feature of the swatch&#x27;s motif exactly as in image 2:
+• the same alternating structure of dark charcoal stitch columns and plump cream loop bands;
+• the SAME stitch shape inside each dark column — fine stitched dot-and-dash marks, never
+  solid bars, never beads, never a printed line;
+• the SAME two-tone contrast — the dark columns must stay as dark and as clearly separated from
+  the cream as in image 2, never fade into the cream, never wash out to pale grey;
+• the SAME width ratio between one dark column and the adjacent cream loop band;
+• the same raised, pillowy loop shape with its soft fuzzy halo and the fine recessed shadow
+  between loops.
+Do NOT redraw the motif coarser, do NOT reduce it to a few bold stripes, do NOT invent extra
+rows or denser ribs than the swatch itself would give at this scale, and do NOT simplify or
+change the stitch pattern. The number of columns across the shoe must follow ONLY from image 2&#x27;s
+own proportions scaled down — never a value picked to look &quot;right&quot;. Individual loops read as
+fine texture at this viewing distance — never a flat repeating bitmap, never tiling seams.
+
+KNIT STRUCTURE (this is real knitted fabric, not a printed pattern):
+The dark rib columns sit RECESSED between the raised cream loop bands; deepen the shadow inside
+the recessed channels so the relief is tangible but do not alter their colour or stitch pattern.
+The rib columns run vertically — perpendicular to the sole line, parallel to the heel axis — and
+stay continuous across adjacent panels, so the upper reads as one piece of knitting rather than
+patched pieces. The motif bends, wraps and foreshortens naturally over the toe curve, the lateral
+bulge and the heel radius, compressing with perspective where the form turns away — the pattern
+may compress, but it must never change its kind. Where the knit meets the sole, collar and heel
+counter, terminate it with a visible cut fabric edge, a slight rolled thickness and a faint
+stray-fibre halo. Add only a thin layer — keep the exact slim silhouette, do not inflate,
+fatten or round off the shape.
+
+SURFACE OPTICS:
+Remove the smooth semi-gloss leather sheen and its soft mirror reflections. Knit is
+light-absorbing and matte — broad soft tonal falloff, fine shadow sinking between the loops,
+only a faint fibrous rim light on the loop tips where they catch the source. Keep the original
+lighting direction, quality and intensity unchanged.
+
+EMBROIDERY / DECALS — MUST SURVIVE INTACT (same-colour motifs are the #1 failure mode):
+Any character, embroidered patch, printed decal or logo already on the upper — keep its exact
+position, size, angle, colour saturation and count. Re-render it as satin-stitch embroidery
+sitting ON TOP of the new knit, with embroidery threads clearly piercing the loops and the knit
+fibres parting and slightly compressed along each stitch line. Immediately under every motif,
+flatten the knit into a LOW-PILE GROUND so a white or light character face and its fine dark
+outline stitching stay crisply readable against the cream yarn — no fuzzy halo over the
+outlines, no blurred or melted edges, no colour mixing between the cream yarn and the stitching,
+no lost or warped shapes.
+
+LOCKED ZONE (pixel-faithful to image 1): the sole/cupsole and its embossed lettering, panel
+grooves and the stitch line along the sole edge; the heel counter; every lace and its exact
+threading path and knot; the lining inside the collar; every stitch line and needle-sewn detail
+including the toe-cap seam; the background and the soft contact shadow. IMPORTANT — if any lace,
+strap or trim is itself fuzzy or fluffy pile, it is PILE, not knit: keep its soft pile texture
+and never convert it into the cream knit. The cream upper and the cream sole are nearly the same
+colour — do not let colour similarity merge them; the knit stays only on the leather upper
+panels, anchored to named parts and seam lines rather than to colour.
+
+Absolutely no knit spilling onto the cupsole, heel counter, laces, lining or background; no dark
+rib lines bleeding onto the sole or the embroidery; no smooth leather remaining anywhere on the
+upper; no sticker-like flat overlay; no paint-bucket recolour; no oversized graphic blocks; no
+tiling seams. Render as photorealistic commercial product photography at the same sharpness and
+micro-contrast as image 1.</pre>
+</div></div>
+</body></html>

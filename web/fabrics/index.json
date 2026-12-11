@@ -4,14 +4,16 @@
   "file": "leather_emboss.jpg",
   "category": "皮革",
   "pack": "leather_emboss",
-  "tile": "_seam/leather_emboss.jpg"
+  "tile": "_seam/leather_emboss.jpg",
+  "braid": true
  },
  {
   "name": "棕鳄纹方格皮革",
   "file": "leather_tile.jpg",
   "category": "皮革",
   "pack": "leather_tile",
-  "tile": "_seam/leather_tile.jpg"
+  "tile": "_seam/leather_tile.jpg",
+  "braid": true
  },
  {
   "name": "焦糖麂皮（素面）",
@@ -25,7 +27,8 @@
   "file": "suede_quilt.jpg",
   "category": "麂皮",
   "pack": "suede_quilt",
-  "tile": "_seam/suede_quilt.jpg"
+  "tile": "_seam/suede_quilt.jpg",
+  "braid": true
  },
  {
   "name": "黑色网眼",
@@ -67,7 +70,8 @@
   "file": "leather_denim_weave.jpg",
   "category": "皮革",
   "pack": "leather_denim_weave",
-  "tile": "_seam/leather_denim_weave.jpg"
+  "tile": "_seam/leather_denim_weave.jpg",
+  "braid": true
  },
  {
   "name": "橙红荔枝纹皮革",
@@ -95,7 +99,8 @@
   "file": "textile_herringbone_cream.jpg",
   "category": "纺织",
   "pack": "textile_herringbone_cream",
-  "tile": "_seam/textile_herringbone_cream.jpg"
+  "tile": "_seam/textile_herringbone_cream.jpg",
+  "braid": false
  },
  {
   "name": "深蓝牛仔布纹",
@@ -116,14 +121,16 @@
   "file": "textile_straw_wicker.jpg",
   "category": "纺织",
   "pack": "textile_straw_wicker",
-  "tile": "_seam/textile_straw_wicker.jpg"
+  "tile": "_seam/textile_straw_wicker.jpg",
+  "braid": true
  },
  {
   "name": "深棕人字纹麻编",
   "file": "textile_herringbone_brown.jpg",
   "category": "纺织",
   "pack": "textile_herringbone_brown",
-  "tile": "_seam/textile_herringbone_brown.jpg"
+  "tile": "_seam/textile_herringbone_brown.jpg",
+  "braid": false
  },
  {
   "name": "橙棕划痕皮革",
@@ -144,7 +151,8 @@
   "file": "textile_knit_cream.jpg",
   "category": "纺织",
   "pack": "textile_knit_cream",
-  "tile": "_seam/textile_knit_cream.jpg"
+  "tile": "_seam/textile_knit_cream.jpg",
+  "braid": true
  },
  {
   "name": "浅蓝亚麻布纹",
@@ -179,14 +187,16 @@
   "file": "textile_rope_beige.jpg",
   "category": "纺织",
   "pack": "textile_rope_beige",
-  "tile": "_seam/textile_rope_beige.jpg"
+  "tile": "_seam/textile_rope_beige.jpg",
+  "braid": true
  },
  {
   "name": "酒红斜纹编织皮革",
   "file": "leather_basket_burgundy.jpg",
   "category": "皮革",
   "pack": "leather_basket_burgundy",
-  "tile": "_seam/leather_basket_burgundy.jpg"
+  "tile": "_seam/leather_basket_burgundy.jpg",
+  "braid": true
  },
  {
   "name": "米白短绒羊羔抓绒",

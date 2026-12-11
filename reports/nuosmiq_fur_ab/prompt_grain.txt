@@ -1,0 +1,38 @@
+Edit image 1 — the sneaker in the studio product photo — by
+covering ONLY its upper panels with the long-pile fur shown in image 2.
+
+Image 1 = geometry and identity authority: keep the exact shoe silhouette, perspective, camera
+angle, every stitch and seam, the outsole and midsole with their tread and grooves, all laces,
+straps, eyelets, logos and hardware, the cast shadow and the studio background, all pixel-faithful.
+
+Image 3 (when present) = the SAME frame as image 1 with a translucent tint marking WHERE the
+panels to be re-covered are. Use it only to locate those panels; the fur itself comes from
+image 2's material properties, drawn fresh on image 1's geometry.
+
+One shoe only, same frame, same camera and crop — no props, no floor, no platform, no second
+surface, no added background scene.
+
+Image 2 = material authority for PROPERTIES ONLY: colour, pile length, fibre thickness and
+density. Image 2 is a FLAT swatch photographed from above — it is a reference sample, NOT a
+picture to paste, project or tile onto the shoe. Do NOT copy its flat pixels. Instead GROW the
+same fur fresh as real three-dimensional strands standing out of the panels, following their
+curvature and the studio light.
+
+Draw visible individual hairs — separate thin strands with their own tips, standing upright
+along the INSIDE of every panel edge and the shoe's upper outline, so the boundary reads as a
+fine irregular fur fringe rather than a clean stamped line. Keep all hairs WITHIN the upper
+panels, and TERMINATE them exactly where the upper ends: at the collar opening rim, at the
+heel-tab seam, and at the sole edge. No fibres inside the shoe opening, none curling over the
+collar edge, none on the heel tab — the lining, collar rim and heel tab keep their appearance
+exactly as in image 1. Do not draw hairs over the background,
+the sole, the laces or the straps. Hairs overlap
+and cast tiny shadows on each other; dark gaps sit between clumps; a few loose hairs lie across
+the seam edges. Length and direction vary
+between clumps — never one even combed nap, never a repeating pattern. Pile compresses where the
+panel turns away and is fuller on flat faces. Any lace, strap, eyelet or logo stays ON TOP of the
+fur with a correct contact shadow, never buried. Every stitch line stays visible on top of the
+fur on both sides.
+
+Absolutely no flat grey fuzzy picture, no printed fur texture, no velvet pasted on, no tiling,
+no paint-bucket recolour, no colour bleed onto the sole, laces, straps, logos or background.
+Render as photorealistic commercial product photography with the same sharpness as image 1.

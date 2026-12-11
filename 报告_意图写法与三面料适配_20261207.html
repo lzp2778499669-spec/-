@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>新写法（意图写法）总结报告</title><style>
+:root{--ink:#1a1d21;--sub:#5c6470;--line:#e3e6ea;--bg:#fff;--accent:#0f6b5c;--warn:#b4553a;--soft:#f6f8f9}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f3;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);line-height:1.78}
+.page{max-width:880px;margin:36px auto 64px;background:var(--bg);padding:56px 64px 72px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 12px 40px rgba(0,0,0,.06);border-radius:4px}
+h1{font-size:30px;line-height:1.35;margin:0 0 6px;letter-spacing:-.3px}
+h1+ h2{font-size:16px;font-weight:500;color:var(--sub);margin:0 0 28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--accent)}
+h3{font-size:16.5px;margin:30px 0 10px;color:#14332e}
+p{margin:10px 0}
+strong{color:#0d3a33}
+hr.rule{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:12.8px;font-family:"SFMono-Regular",Consolas,monospace;color:#0b4f45}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:13.6px}
+th{background:#0f6b5c;color:#fff;font-weight:600;text-align:left;padding:9px 12px;border:1px solid #0d5b4e;white-space:nowrap}
+td{padding:9px 12px;border:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#fafbfb}
+blockquote{margin:12px 0;padding:10px 16px;background:var(--soft);border-left:3px solid #b9c4c1;color:#2c3338}
+blockquote p{margin:4px 0;font-size:14px;font-family:"SFMono-Regular",Consolas,monospace;line-height:1.6}
+ul,ol{margin:10px 0;padding-left:24px}
+li{margin:5px 0}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:24px 8px}}
+</style></head><body><main class="page"><h1>新写法（意图写法）总结报告</h1>
+<h2>旧写法对比 · 皮革 / 毛绒 / 针织 三类面料适配数据</h2>
+<p>日期：2026-12-07　｜　范围：<code>server.py</code> 意图模式链路　｜　验证：<code>tests/test_intent_prompt.py</code> 36/36 PASS</p>
+<hr class="rule">
+<h2>一、一句话结论</h2>
+<p>新写法不是"把提示词写得更漂亮"，而是<strong>换了一套控制方式</strong>：把原来靠图号、mask、颗粒数字驱动的工程指令，换成靠<strong>部件名锚定 + 两图职责分离 + 材质物理正向描述</strong>的语义指令；同时在链路层确认了一个被长期忽略的事实——<strong>送模型的参考图数量，直接决定材质是"长出来"还是"贴上去"</strong>。三个面料因此走了三种形态：皮革留在 4 图链路只改语义，毛绒、针织切到 2 图直连。</p>
+<hr class="rule">
+<h2>二、旧写法 vs 新写法</h2>
+<h3>2.1 设计哲学：从"下指令"到"给意图"</h3>
+<div class="tw"><table><thead><tr><th>维度</th><th>旧写法（工程模板）</th><th>新写法（意图模板）</th></tr></thead><tbody><tr><td>任务标题</td><td><code>REPLACE FABRIC IN THE MARKED WHITE AREAS</code></td><td><code>RE-MATERIAL ONLY THE NAMED PANELS</code></td></tr><tr><td>谁来定义区域</td><td>mask 的白色像素</td><td>部件名 + 缝线锚定</td></tr><tr><td>谁来定义材质</td><td>swatch 的像素，按 scale / rotation / brightness / opacity 铺进去</td><td>swatch 的属性（色/毛长/密度），材质重新生长</td></tr><tr><td>约束风格</td><td>A–F 六条 <code>THINGS TO AVOID</code> 负面清单</td><td>先命名失败模式，再封死；锁定区三次点名</td></tr><tr><td>保护机制</td><td>像素级：<code>Keep every BLACK pixel close to Figure 1</code></td><td>部件级：sole / laces / mesh / logo 逐个点名</td></tr><tr><td>数字使用</td><td><code>motif count, angle and density</code> 作为参考值</td><td>不写目标数字，只写"不许变成什么样"</td></tr><tr><td>送模型图数</td><td>3–4 张（原鞋 + 锚点 + swatch + mask）</td><td>2 张（原鞋 + swatch）</td></tr><tr><td>后处理</td><td>四道后处理参与成片</td><td>跳过会破坏原片的工序，只做严格回贴</td></tr></tbody></table></div>
+<p>一句话概括差别：旧写法在告诉模型<strong>"把这块布铺到这个区域"</strong>，新写法在告诉模型<strong>"这块区域该变成这种材质，按它的物理规律重新长出来"</strong>。前者必然得到贴图，后者才可能得到立体。</p>
+<h3>2.2 语句级逐句对照</h3>
+<p>同一件事，两种写法落到 prompt 里的实际句子：</p>
+<p><strong>① 任务本身</strong></p>
+<blockquote><p>旧：<code>[TASK: REPLACE FABRIC IN THE MARKED WHITE AREAS — ONE PASS, IMAGE EDIT]</code></p></blockquote>
+<blockquote><p>新：<code>[TASK: RE-MATERIAL ONLY THE NAMED PANELS — ONE PASS, IMAGE EDIT]</code></p></blockquote>
+<p>差别在 <code>REPLACE FABRIC IN AREAS</code>（换一块布进去）与 <code>RE-MATERIAL NAMED PANELS</code>（让这些裁片变成另一种材质）。旧写法把"布"当主语，模型自然去复制布；新写法把"裁片"当主语，布只是属性来源。</p>
+<p><strong>② 区域边界</strong></p>
+<blockquote><p>旧：<code>for each region: find its WHITE mask pixels; place that region's SWATCH into them</code></p></blockquote>
+<blockquote><p>新：<code>the entire white mask area ... including EVERY stitched sub-panel inside it. An internal stitch line is a DETAIL TO KEEP, NOT a border that splits the region: re-material the panels on BOTH sides of every internal stitch.</code></p></blockquote>
+<p>旧写法把 mask 当唯一真相，一旦模型对"内部缝线算不算边界"产生歧义，就会留一条原色带——德训鞋鞋头留蓝就是这么来的。新写法用<strong>语义</strong>补上 mask 表达不了的部分：缝线是细节，不是分界。</p>
+<p><strong>③ 材质来源</strong></p>
+<blockquote><p>旧：<code>place that region's SWATCH into them using the scale / rotation / brightness / opacity from the build order below</code></p></blockquote>
+<blockquote><p>新：<code>Image 2 = material authority for PROPERTIES ONLY ... It is a reference sample, NOT a picture to paste, project or tile onto the shoe. Do NOT copy its flat pixels. Instead GROW the same fur fresh as real three-dimensional strands.</code></p></blockquote>
+<p>这是整份报告最关键的一处改写。旧写法明确要求"把 swatch 放进去"，还给了 scale / rotation / brightness / opacity 四个铺图参数——模型照做，产出必然是平面贴图。新写法反过来，用 <code>PROPERTIES ONLY</code> 和 <code>GROW ... fresh</code> 把"复制像素"这条路堵死。</p>
+<p><strong>④ 保护部件</strong></p>
+<blockquote><p>旧：<code>THINGS TO AVOID ... Keep every BLACK pixel close to Figure 1.</code>（外加一段 A–F 的"别做这个、别做那个"）</p></blockquote>
+<blockquote><p>新：<code>LOCKED ZONE (must remain unchanged, pixel-faithful to Figure 1): the sole with its embossing, grooves and tread; every non-leather panel (mesh, knit, textile); the laces and their exact tying pattern; all metal eyelets ...</code></p></blockquote>
+<p>旧写法是像素级禁令，模型读了只知道"有些地方不能动"，但不知道哪些。新写法逐个点名部件，并补一句 <code>a detail named three times (locked / fusion / avoid) is a stable boundary; a detail named once tends to dissolve</code>——把"重复点名"变成可执行规则。</p>
+<p><strong>⑤ 空间关系</strong></p>
+<blockquote><p>旧：<code>Avoid transparency, ghosting, double texture or half-blended original showing through</code></p></blockquote>
+<blockquote><p>新：<code>Re-render it as satin-stitch embroidery sitting ON TOP of the new knit, with embroidery threads clearly piercing the loops ... Immediately under every motif, flatten the knit into a LOW-PILE GROUND</code></p></blockquote>
+<p>旧写法是"别让原图透出来"——这是隐式的、否定式的。新写法直接给出<strong>三层空间结构</strong>：绣线在最上、穿过绒圈、底下压成低绒面。同色系刺绣能否存活，差别就在这一句。</p>
+<p><strong>⑥ 数字</strong></p>
+<blockquote><p>旧：<code>Take the TARGET figure's motif count, angle and density as a reference</code></p></blockquote>
+<blockquote><p>新：<code>The number of columns across the shoe must follow ONLY from image 2's own proportions scaled down — never a value picked to look "right".</code></p></blockquote>
+<p>旧写法把花纹数量当可调参数，模型会往"看起来合理"的方向自由发挥；新写法把数量交还给图2 自身的比例。这一条是针织"款式不改变"的技术落点。</p>
+<h3>2.3 实测 A/B：三种面料、同一组对照</h3>
+<div class="tw"><table><thead><tr><th>面料 / 案例</th><th>旧写法结果</th><th>新写法结果</th><th>产物</th></tr></thead><tbody><tr><td>皮革：Via Marte 米白鞋</td><td>鞋底、鞋带、内衬被整体改黑，网布消失</td><td>只改皮革裁片，保护部件完好</td><td><code>reports/lovart_intent_ab/</code></td></tr><tr><td>毛绒：NUOSMIQ 德训鞋 + 银灰长毛（grain 版）</td><td>鞋面铺满，但鞋带/魔术贴串成灰毛，质感平板</td><td>—（该版已弃用）</td><td><code>reports/nuosmiq_fur_ab/</code></td></tr><tr><td>毛绒：同上（pile 版，4 图）</td><td>毛丝立体、有暗缝与飞毛，但鞋头留原蓝色</td><td>鞋头整片铺满、横缝两侧都有毛且缝线保留</td><td><code>reports/nuosmiq_fur_ab/</code></td></tr><tr><td>毛绒：同上（2 图直连）</td><td>—</td><td>毛丛立体、单根毛丝可见，蓝鞋带/魔术贴/白后跟/棕鞋底全守住</td><td><code>reports/model_diff_probe/</code>、<code>reports/intent_two_image_e2e/final.png</code></td></tr><tr><td>针织：Kate Spade 米白滑板鞋（4 图）</td><td>金色描边伪影、罗纹灰脏</td><td>—</td><td><code>reports/knit_intent_ab/</code></td></tr><tr><td>针织：同上（2 图 + 保真版）</td><td>—</td><td>深色点状针脚柱 + 米白绒圈带，双色对比清晰；刺绣全部存活</td><td><code>reports/knit_intent_ab/final_2img_fidelity.png</code></td></tr></tbody></table></div>
+<h3>2.4 旧写法五类典型翻车 → 新写法怎么接</h3>
+<div class="tw"><table><thead><tr><th>翻车现象</th><th>旧写法的成因</th><th>新写法的处理</th><th>状态</th></tr></thead><tbody><tr><td>保护部件被改色（鞋底/鞋带/内衬变黑）</td><td>负面清单太笼统，模型只知"有禁区"不知"禁区在哪"</td><td>部件名逐个点名，锁定/融合/避免三处重复</td><td>已解决</td></tr><tr><td>鞋头留原色条</td><td>"边界锚在缝线"被误读为区域分界</td><td>REPLACE ZONE 改为白区整体 + 缝线两侧都要换</td><td>已解决</td></tr><tr><td>材质像平面贴图</td><td>要求把 swatch 按 scale/rotation 铺进去</td><td>图2 降级为属性参考，材质重新生长</td><td>已解决（毛绒/针织）</td></tr><tr><td>同色系刺绣被吞</td><td>无空间层次描述</td><td>ON TOP + 绣线穿孔 + 低绒底</td><td>已解决（针织）</td></tr><tr><td>花纹被"重新设计"</td><td>给出 motif count 当可调参数</td><td>数量只由图2 比例决定</td><td>已解决（针织）</td></tr></tbody></table></div>
+<h3>2.5 新写法的代价（不是全面胜出）</h3>
+<ol><li><strong>失去 mask 的硬边界</strong>：毛绒/针织切 2 图后没有选区约束，模型偶发改错小部件（末次验证把蓝魔术贴画成金属扣环）。</li><li><strong>皮革仍留在 4 图</strong>：皮革裁片边界比毛绒/针织复杂，放弃 mask 换语义的自由度不划算，因此只改语义、不改链路，立体感提升有限。</li><li><strong>可控性下降、稳定性上升</strong>：不能再靠参数微调去"修"某一处，只能改语义重跑；换来的是不再需要为每双鞋手写工程参数。</li></ol>
+<hr class="rule">
+<h2>三、接口层面的事实（决定了为什么只能这么写）</h2>
+<p>用户提供的 Lovart 报告口径，实际生效的结构性控制只有：<code>reference_image_urls</code> 的<strong>顺序</strong>（index 0 = 被编辑源，index 1 = 材质参考）、<code>prompt</code>、<code>task_type=edit_image</code>。</p>
+<p><strong>接口根本没有</strong>：<code>strength</code> / <code>denoise</code>、CFG、seed、显式 mask 与羽化、参考图权重、独立 negative prompt、毛长或纤维密度参数、LoRA。</p>
+<p>结论：这类接口里<strong>没有数值化的分区与材质控制</strong>，区域划分和材质物理 100% 由自然语言语义完成。这正是"工程侧只负责把意图喂清楚、生图模型负责画"的依据，也解释了新写法为什么刻意不报图号、不写 MOTIFS 数字。</p>
+<hr class="rule">
+<h2>四、关键发现：参考图数量决定材质形态</h2>
+<p>这是本次最重要的技术结论，也是毛绒问题的真正根因。</p>
+<div class="tw"><table><thead><tr><th>输入形态</th><th>模型表现</th><th>实测产物</th></tr></thead><tbody><tr><td>2 图（原鞋 + swatch），无 mask、无锚点</td><td>毛丝独立、毛丛间暗缝、边缘飞毛，立体</td><td><code>reports/model_diff_probe/compare.png</code></td></tr><tr><td>3–4 图（原鞋 + 锚点 + swatch + mask）</td><td>退化为平面绒布贴图</td><td><code>reports/nuosmiq_fur_ab/</code></td></tr></tbody></table></div>
+<p>原因：锚点图（铺好面料的二维预览）和 mask 都是<strong>二维平面图</strong>，模型会把它们当成"照着铺的图案"来复制，而不是理解成"在这个三维面上长出材质"。此前曾误判为"模型能力不足、需要换 nano-banana-pro"，同模型 2 图直连实验推翻了该判断——<strong>模型一直有能力，是链路多送了两张平面图</strong>。</p>
+<hr class="rule">
+<h2>五、三个面料的适配数据</h2>
+<h3>5.1 总览</h3>
+<div class="tw"><table><thead><tr><th>项目</th><th>皮革 leather</th><th>毛绒 fur</th><th>针织 knit</th></tr></thead><tbody><tr><td>走哪条链路</td><td>原 4 图 <code>weight_direct</code></td><td>2 图直连 <code>intent_two_image</code></td><td>2 图直连 <code>intent_two_image</code></td></tr><tr><td>模板常量</td><td><code>WEIGHT_DIRECT_PROMPT_INTENT</code></td><td><code>INTENT_TWO_IMAGE_FUR_PROMPT</code></td><td><code>INTENT_TWO_IMAGE_KNIT_PROMPT</code></td></tr><tr><td>模板体量</td><td>3,585 字符 / 589 词 / 51 行</td><td>1,929 字符 / 329 词 / 27 行</td><td>5,368 字符 / 911 词 / 72 行</td></tr><tr><td>送模型图像</td><td>4 张（原鞋+锚点+swatch+mask）</td><td>2 张（原鞋+swatch）</td><td>2 张（原鞋+swatch）</td></tr><tr><td>区域约束手段</td><td>mask 白区 + 部件名</td><td>部件名 + 锁定清单（无 mask）</td><td>部件名 + 缝线锚定（无 mask）</td></tr><tr><td>日志标记</td><td><code>WEIGHT_DIRECT</code></td><td><code>INTENT2IMG-FUR</code></td><td><code>INTENT2IMG-KNIT</code></td></tr><tr><td>回退开关</td><td><code>intent_prompt=false</code></td><td><code>intent_two_image=false</code></td><td><code>intent_two_image=false</code></td></tr></tbody></table></div>
+<p>模板长度差异不是随手写的：毛绒最短，因为它只需要把"毛怎么长"讲清楚；针织最长（约毛绒的 2.8 倍），因为它要同时压住三类翻车点（尺度、刺绣存活、语义近邻）。</p>
+<h3>5.2 皮革：只改语义，不动链路</h3>
+<p>改动点：把"边界锚在缝线上"改成"mask 白区整体覆盖，内部缝线是要保留的细节、不是分割区域的分界，缝线两侧的裁片都要换"。</p>
+<p>为什么：NUOSMIQ 德训鞋鞋头恰好有一条横向结构缝线，模型把"内部缝线"误读成"改/不改的区域边界"，结果<strong>鞋头整片留着原来的蓝色</strong>。这不是 mask 画错（mask 白区本就覆盖整片鞋面），是纯语义歧义。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>修复前</td><td>鞋头留原蓝色；grain 版把鞋带/魔术贴串成灰毛</td></tr><tr><td>修复后</td><td>鞋头整片铺满，横缝两侧都有材质且缝线保留</td></tr><tr><td>模板字符变化</td><td>grain 4,864 → 5,444；pile 5,073 → 5,839</td></tr><tr><td>同步处</td><td>REPLACE ZONE / LOCKED ZONE / FUSION / FINAL CHECK 四处</td></tr><tr><td>测试</td><td>22/22 PASS（当时的断言集）</td></tr><tr><td>A/B 产物</td><td><code>reports/nuosmiq_fur_ab_before_fix/</code> vs <code>reports/nuosmiq_fur_ab/</code></td></tr></tbody></table></div>
+<p>写法要点：锁定部件在"锁定 / 融合 / 避免"三处各点名一次——<strong>同一个细节被点名三次是稳定边界，只点名一次往往会被溶解</strong>。这是皮革模板里唯一一条"可量化"的经验规则。</p>
+<h3>5.3 毛绒：切到 2 图，靠 prompt 长出毛</h3>
+<p>改动点：图2 的定位从"可粘贴的图案源"改成"属性权威"——只提供颜色、毛长、纤维粗细、密度；明确写 <code>Image 2 is a FLAT swatch... a reference sample, NOT a picture to paste, project or tile onto the shoe</code>，要求模型 <code>GROW the same fur fresh as real three-dimensional strands</code>。</p>
+<p>硬判据（写进 prompt 的四条）</p>
+<ol><li>单根毛丝可见，各有独立毛尖，沿选区<strong>内侧</strong>竖起，形成不规则毛边而非齐整刻线；</li><li>毛丛之间留深暗缝，毛丝互相压盖并投下微小阴影；</li><li>毛长与方向在毛丛间变化，不能是一层均匀梳理的绒面；</li><li>所有毛丝留在鞋面内，不画到背景、鞋底、鞋带、魔术贴上。</li></ol>
+<p>飞毛：三次放行尝试全部翻车，已回退</p>
+<div class="tw"><table><thead><tr><th>方案</th><th>结果</th></tr></thead><tbody><tr><td>结构剪影判背景，放行剪影外膨胀区</td><td>剪影抗锯齿灰边被当背景 → 鞋周围一圈灰色描边；剪影漏掉蓝鞋带/魔术贴 → 被串成灰毛</td></tr><tr><td>原图纯白阈值 ≥245 判真背景</td><td>白毛贴白底形成白边伪影；鞋带被 AI 改动</td></tr><tr><td>在上一版基础上排除 AI 纯白像素</td><td>切出硬边，鞋面出现大块白毛斑，<strong>成片被毁</strong></td></tr></tbody></table></div>
+<p>结论：<strong>飞毛必须在模型出图阶段解决，不能靠回贴放行</strong>——放行区里的 AI 像素不可控。当前 <code>intent_flyaway_px</code> 默认 0（严格回贴，feather=2），prompt 侧改为"毛丝沿选区内侧竖起，轮廓在选区内就不齐整"，这样严格回贴也不会把轮廓切齐。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>链路</td><td>2 图，无 mask、无锚点</td></tr><tr><td>回贴</td><td><code>_hard_freeze_outside(feather=2)</code>，选区外一像素不改</td></tr><tr><td>飞毛开关</td><td><code>intent_flyaway_px</code>，默认 0，上限 24</td></tr><tr><td>验证产物</td><td><code>reports/intent_two_image_e2e/final.png</code>（<code>pipeline=intent_two_image</code>）</td></tr><tr><td>保住部件</td><td>蓝鞋带、蓝魔术贴、白后跟、深棕大底，无描边无串色</td></tr><tr><td>遗留缺陷</td><td>末次验证把蓝魔术贴画成金属扣环（无 mask 的代价）</td></tr></tbody></table></div>
+<h3>5.4 针织：先保面料款式，再谈密度</h3>
+<p>改动点：从"用一个根数重新设计花纹"改成 <strong>FABRIC FIDELITY（同一块布）</strong>——图2 就是这块布本身，整体等比缩小铺上去，结构、针脚形态、双色对比、内部比例必须与图2 完全一致；罗纹柱数<strong>只由图2 自身比例决定</strong>，不用任何"看起来对"的数字。</p>
+<p>三类独有难点与对应写法</p>
+<div class="tw"><table><thead><tr><th>难点</th><th>机制</th><th>写进 prompt 的写法</th></tr></thead><tbody><tr><td>宏观样布 → 鞋面尺度</td><td>图2 是微距特写，照搬会成巨大条纹</td><td>整块等比缩小；允许透视压缩，但花纹种类不许变</td></tr><tr><td>同色系刺绣被吞（头号翻车点）</td><td>白色角色 vs 米白针织同色</td><td>主动空间层次：<code>sitting ON TOP of the new knit</code>、<code>threads piercing the loops</code>、刺绣下方压成 <code>LOW-PILE GROUND</code></td></tr><tr><td>语义近邻锁定</td><td>粉色毛绒鞋带与针织在特征空间是近邻</td><td>正向断言 <code>it is PILE, not knit</code>，不写被动"别碰"</td></tr></tbody></table></div>
+<p>一次方向纠正（值得记录）：首版照搬报告的"5-8 根 / 6-9mm"，用户目标图实测侧身约 <strong>20-25 根</strong>；曾加开关 <code>intent_knit_dense</code> 改成 <strong>18-24 根</strong>逼近目标图——<strong>这是错的</strong>，本质是在改面料款式，与"款式不改变"直接冲突。该开关已废弃，改为保真写法，柱数不再由我们指定。</p>
+<div class="tw"><table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>链路</td><td>2 图，无 mask</td></tr><tr><td>判定</td><td><code>fabric_material.type_from_name</code> → <code>knit</code> 分支</td></tr><tr><td>2 图 vs 4 图</td><td>2 图 <code>pipeline=intent_two_image mat=knit</code>；4 图出现金色描边伪影、罗纹灰脏</td></tr><tr><td>款式一致性 v1 vs v3</td><td>v1（5-8 根）深色柱被画淡、双色对比丢失；v3 深色点状针脚柱 + 米白绒圈带，最接近 swatch</td></tr><tr><td>目标图对比</td><td>款式结构一致；本地罗纹略细、绒圈蓬松度略低 → 同款面料密度差异，非款式改变</td></tr><tr><td>测试</td><td>36/36 PASS（新增保真断言，锁定不可回退到"调数字"）</td></tr><tr><td>产物</td><td><code>reports/knit_intent_ab/final_compare.png</code>、<code>fidelity_compare.png</code>、<code>final_2img_fidelity.png</code></td></tr></tbody></table></div>
+<hr class="rule">
+<h2>六、共性写法规则（可直接复用到新面料）</h2>
+<ol><li><strong>两图职责分离</strong>：图1 = 几何与身份权威；图2 = 材质与颜色的属性权威。任何一句含糊都会让模型把图2 当图案铺。</li><li><strong>用部件名锚定，不用颜色锚定</strong>：米白鞋面配米白杯底时，靠颜色必然粘连，必须写 <code>anchored to named parts and seam lines</code>。</li><li><strong>主动写空间关系，替代被动禁止</strong>：<code>绣线穿过绒圈</code> 比 <code>不要吞掉刺绣</code> 有效一个量级。</li><li><strong>先命名失败模式，再封死</strong>：<code>no flat grey fuzzy picture, no printed fur texture, no tiling</code>——模型对"具体错误长什么样"敏感，对"要自然"不敏感。</li><li><strong>锁定部件三次点名</strong>：锁定区、融合规则、最终检查各一次。</li><li><strong>材质物理 &gt; 数值参数</strong>：毛绒写毛丝与暗缝，皮革写粒面随曲率压缩/拉伸，针织写针脚形状与双色对比。</li><li><strong>不写死数字</strong>：数字只用于失败模式（"不许变成 3 条粗条"），不用于目标（"必须 20 根"）。</li><li><strong>篇幅配平</strong>：锁定区写太长，模型会保守到不敢改；写太短，保护部件会被改。三面料模板长度差异即由此而来。</li></ol>
+<hr class="rule">
+<h2>七、验证与产物</h2>
+<div class="tw"><table><thead><tr><th>验证项</th><th>结果</th></tr></thead><tbody><tr><td>单元测试</td><td><code>tests/test_intent_prompt.py</code> 36/36 PASS</td></tr><tr><td>毛绒模型能力探针</td><td><code>reports/model_diff_probe_20261207.py</code>，三臂（intent / minimal / strands）全部立体</td></tr><tr><td>毛绒端到端</td><td><code>reports/intent_two_image_e2e_20261207.py</code> → <code>reports/intent_two_image_e2e/final.png</code></td></tr><tr><td>毛绒/皮革 A/B</td><td><code>reports/nuosmiq_fur_ab_20261207.py</code></td></tr><tr><td>针织 A/B</td><td><code>reports/knit_intent_ab_20261207.py</code>，三臂 <code>2img_on / 4img_off / 2img_fidelity</code></td></tr><tr><td>服务状态</td><td>重启后 <code>/api/health</code> ok</td></tr></tbody></table></div>
+<hr class="rule">
+<h2>八、参数与回退</h2>
+<div class="tw"><table><thead><tr><th>参数</th><th>默认</th><th>作用</th></tr></thead><tbody><tr><td><code>intent_prompt</code></td><td>false（前端勾"新写法"）</td><td>开启意图写法</td></tr><tr><td><code>prompt_style: "intent"</code></td><td>—</td><td>与上一项等价的接口写法</td></tr><tr><td><code>intent_two_image</code></td><td>true（仅 fur/knit 单组）</td><td>2 图直连；false 回退原 4 图链路</td></tr><tr><td><code>intent_flyaway_px</code></td><td>0</td><td>放行越界飞毛，0=严格回贴，上限 24（不推荐）</td></tr><tr><td><code>intent_material_block</code></td><td>false</td><td>意图模式下材质物理段置空，true 找回旧行为（仅对照用）</td></tr><tr><td><code>intent_knit_dense</code></td><td>已废弃</td><td>曾用于改罗纹柱数，属改款式，禁止再用</td></tr></tbody></table></div>
+<hr class="rule">
+<h2>九、已知边界</h2>
+<ol><li><strong>2 图无 mask 的代价</strong>：模型偶发改错小部件（蓝魔术贴 → 金属扣环）。彻底解决需要 <code>edit_annotations</code> 类画布圈选接口，目前本地链路没有。</li><li><strong>针织密度差异</strong>：罗纹略细、绒圈蓬松度略低于目标图，属同款面料差异，不是款式改变；若要逼近需在图2 侧换更密的面料样，而不是改 prompt 数字。</li><li><strong>未验证</strong>：羊羔绒/短毛、其他鞋型（高帮、靴）、多组材质同时替换、色系替换叠加针织。</li><li><strong>皮革仍走 4 图</strong>：立体感不如 2 图链路，但它的裁片边界比毛绒/针织复杂，暂时保留 mask 约束换取稳定性。</li></ol>
+<hr class="rule">
+<h2>十、下一步建议</h2>
+<ol><li>用同一套"两图职责分离 + 部件名锚定 + 失败模式封死"去试<strong>羊羔绒/短毛</strong>，它介于毛绒与针织之间，可验证规则的可迁移性。</li><li>在高帮鞋上验证针织的"罗纹跨裁片连续"是否成立（当前只在低帮滑板鞋验证）。</li><li>若接口侧能拿到画布圈选能力，把毛绒的 2 图链路补上圈选，消除"改错小部件"的遗留缺陷。</li></ol></main></body></html>

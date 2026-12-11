@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 _U8 = np.uint8
 
@@ -22,6 +22,9 @@ def _as_u8(mask) -> np.ndarray:
     if isinstance(mask, Image.Image):
         return np.asarray(mask.convert("L"), dtype=_U8)
     arr = np.asarray(mask)
+    if arr.dtype.kind == "b":
+        # bool 掩膜统一放大到 0/255：下游多用 `> 127` 判定，0/1 会被误判成空掩膜。
+        arr = arr.astype(_U8) * 255
     if arr.dtype.kind == "f" and arr.size and float(arr.max()) <= 1.5:
         arr = arr * 255.0
     if arr.ndim == 3:
@@ -150,6 +153,71 @@ def _feather_alpha(m: np.ndarray, eff_r_field: np.ndarray) -> np.ndarray:
     return alpha
 
 
+def dilate_bool(binary: np.ndarray, r: int) -> np.ndarray:
+    """方形结构元素膨胀 r 像素（可分离：先横后纵，纯 numpy，比 PIL 大核快得多）。
+
+    与逐像素 MaxFilter(2r+1) 结果等价，但代价从 O(k²) 降到 O(2k)：
+    外扩 48~60px 时 MaxFilter 要几十秒，这里 1024² 只要几十毫秒。
+    """
+    r = int(r)
+    b = np.asarray(binary, dtype=bool)
+    if r <= 0:
+        return b
+    h, w = b.shape
+    # 横向：沿 x 取 (2r+1) 窗口的最大值
+    p = np.pad(b, ((0, 0), (r, r)), mode="constant", constant_values=False)
+    win = np.lib.stride_tricks.sliding_window_view(p, 2 * r + 1, axis=1)
+    b = win.any(axis=-1)
+    # 纵向
+    p = np.pad(b, ((r, r), (0, 0)), mode="constant", constant_values=False)
+    win = np.lib.stride_tricks.sliding_window_view(p, 2 * r + 1, axis=0)
+    b = win.any(axis=-1)
+    return b[:h, :w]
+
+
+def feather_alpha_inside(mask, px: int = 2) -> np.ndarray:
+    """选区边界「内侧」px 像素的余弦柔化 alpha（边界 0 → 向内 px 处 1）。
+
+    用于「区域外必须逐像素等于原图、但边界不能硬切」的收口场景：
+    alpha 在 mask 内单调上升，mask 外恒 0，因此合成后区域外仍然一像素不动。
+    """
+    m = _as_u8(mask)
+    if not m.any():
+        return np.zeros(m.shape, dtype=np.float32)
+    px = max(0, int(px))
+    if px <= 0:
+        return (m > 0).astype(np.float32)
+    return _feather_alpha(m, np.full(m.shape, float(px), dtype=np.float32))
+
+
+def expand_soft_mask(mask, expand_px: int = 6,
+                     feather_px: int | None = None) -> np.ndarray:
+    """「生成范围外扩一圈 + 边缘柔和羽化」的标准 alpha（0..1）。
+
+    生成范围 = 原始选区 + expand_px 平台 + feather_px 余弦过渡带：
+      1.0  —— 平台（原始选区与向外扩的一圈，必须被生成；fur/knit 的毛丝就从这里长出）
+      1→0  —— 最外 feather_px 的余弦过渡（消除硬切边/贴纸感）
+      0.0  —— 过渡带之外（调用方保证严格回贴原图）
+
+    只依赖 numpy + Pillow（与 merge_hard 同一套羽化核），不引入 scipy。
+    """
+    m = _as_u8(mask)
+    core = m > 0
+    if not core.any():
+        return np.zeros(m.shape, dtype=np.float32)
+    exp = max(0, int(expand_px))
+    fea = max(0, int(exp if feather_px is None else feather_px))
+    if exp + fea <= 0:
+        return core.astype(np.float32)
+    ext = dilate_bool(core, exp + fea)
+    if fea <= 0:
+        alpha = ext.astype(np.float32)
+    else:
+        alpha = _feather_alpha((ext.astype(np.uint8) * 255), np.float32(fea))
+    alpha[core] = 1.0        # 用户圈定的核心像素永远是满覆盖
+    return alpha.astype(np.float32)
+
+
 # ---------------------------------------------------------------- 接口实现
 def ring_width_for(size: tuple[int, int], mode: str = "color") -> int:
     """按图幅推荐环宽：color 0.3%（4..8），fabric 0.15%（2..3）。"""
@@ -171,6 +239,85 @@ def two_tier_mask(mask, ring_px: int | None = None) -> Image.Image:
     return Image.fromarray(out, mode="L")
 
 
+def transition_tier_mask(masks: list[np.ndarray],
+                         ring_px: int | list[int] | None = None
+                         ) -> list[Image.Image]:
+    """多选区三层掩膜：解决「两组 mask 硬切 → AI 照抄出割裂缝」和
+    「fur/pile 选区边界硬切 → 没有飞毛」两个问题。
+
+    对每组独立出一张图（与 two_tier_mask 一样逐组一张），但在「本组外扩 R_i 像素
+    与邻组外扩 R_j 像素的接壤区」打上 128 过渡带，让模型在这一圈里自由决定边界
+    位置（而不是被迫在硬切线上画）。
+
+    优先级（高→低，同像素多值取高）：
+      255 — kernel（本组原始 mask 核心区，必须换）
+      128 — transition（邻组接壤过渡带，让模型自由融合 / 长出飞毛）
+      96  — outer（本组独有的外扩区，倾向换但可与邻组自然衔接）
+      0   — frozen（冻结不动）
+
+    ring_px 可以是单个 int（所有组同宽），也可以是 list[int]（每组独立宽）。
+    后者用于 fur 边界延伸：fur 组 R=14~16px，邻组仍 R=2~3px → 只让毛绒长出
+    边界，不把硬切也拉宽。
+
+    单组场景自动退化：没有邻组 → 不产生 128 带，只剩 255 + 96，与 two_tier_mask
+    输出一致，零副作用。
+    """
+    if not masks:
+        return []
+    h, w = _as_u8(masks[0]).shape
+    n = len(masks)
+
+    # 统一 ring_px 成 list[int]
+    if ring_px is None:
+        _default = ring_width_for((w, h), "fabric")
+        rings = [_default] * n
+    elif isinstance(ring_px, (list, tuple)):
+        rings = [int(x) for x in ring_px]
+        # 补全（list 比 masks 短时后面用默认）
+        _def = ring_width_for((w, h), "fabric")
+        while len(rings) < n:
+            rings.append(_def)
+    else:
+        rings = [int(ring_px)] * n
+
+    # 2026-12-08 边界修复：统一修正负值——调用方传了 -5 之类的异常值时，
+    # cv2.dilate/MaxFilter 对负数半径行为不确定，统一 max(0, r) 兜底。
+    rings = [max(0, r) for r in rings]
+
+    kernels = [_as_u8(m) > 0 for m in masks]  # >0 兼容 bool(0/1) 和 uint8(0/255)
+    kernels = [_fit_shape(k, (h, w)) for k in kernels]
+
+    # 每组按自己的 R 外扩 —— fur 组 R 大、邻组 R 小 → 过渡带自然偏向 fur 侧
+    dilated = [_dilate(k, rings[i]) for i, k in enumerate(kernels)]
+
+    results = []
+    for i in range(n):
+        R_i = rings[i]
+        if R_i <= 0:
+            out = np.zeros((h, w), dtype=_U8)
+            out[kernels[i]] = 255
+            results.append(Image.fromarray(out, mode="L"))
+            continue
+        kernel_i = kernels[i]
+        dil_i = dilated[i]
+        # 邻组过渡带：本组外扩 ∩ 任一邻组外扩（不含本组自身）
+        # 邻组可能是小 R 的皮革/网布，但它外扩的边缘就是 fur 该伸出的地方
+        adj_transition = np.zeros((h, w), dtype=bool)
+        for j in range(n):
+            if j == i:
+                continue
+            adj_transition |= dil_i & dilated[j]
+        # 本组独外环：外扩 - kernel - 过渡带
+        outer_only = dil_i & ~kernel_i & ~adj_transition
+
+        out = np.zeros((h, w), dtype=_U8)
+        out[kernel_i] = 255
+        out[adj_transition] = 128
+        out[outer_only] = 96
+        results.append(Image.fromarray(out, mode="L"))
+    return results
+
+
 def carve_protected(mask, protect, grow: int = 2) -> Image.Image:
     """保护区膨胀 grow 步后从 mask 减除，保护带严格置 0。"""
     m = _as_u8(mask)
@@ -187,7 +334,7 @@ def partition_adjacent_masks(masks: list[np.ndarray], base_rgb: np.ndarray | Non
     """同步逐像素向外扩张；同轮多组触达时按 Lab 距离（或索引）仲裁，输出两两不交。"""
     if not masks:
         return []
-    kernels = [(_as_u8(m) > 127) for m in masks]
+    kernels = [_as_u8(m) > 0 for m in masks]  # >0 兼容 bool(0/1) 和 uint8(0/255)
     h, w = kernels[0].shape
     kernels = [_fit_shape(k, (h, w)) for k in kernels]
     n = len(kernels)
@@ -356,8 +503,14 @@ def local_edge_snap(mask: np.ndarray, base_rgb: np.ndarray, pad_px: int = 20,
 
 
 def merge_hard(out: Image.Image, base: Image.Image, mask,
-               feather: int = 2, base_edge_guide: bool = False) -> Image.Image:
-    """把 out 按 mask 合成到 base；alpha==0 处逐像素等于 base，全空 mask 返回 base 副本。"""
+               feather: int = 2, base_edge_guide: bool = False,
+               alpha_override: np.ndarray | None = None) -> Image.Image:
+    """把 out 按 mask 合成到 base；alpha==0 处逐像素等于 base，全空 mask 返回 base 副本。
+
+    alpha_override：直接给 0..1（或 0..255）的 float alpha，跳过内部羽化。
+    用于「mask 本身已经是 expand_soft_mask 的柔和渐变」的场景 —— 再叠一层
+    羽化会把平台边缘二次冲淡，选区外扩出去的那一圈就白扩了。
+    """
     m = _as_u8(mask)
     if not m.any():
         return base.copy()
@@ -371,7 +524,14 @@ def merge_hard(out: Image.Image, base: Image.Image, mask,
     if a.shape[:2] != m.shape or b.shape[:2] != m.shape:
         a, b = _fit_shape(a, m.shape), _fit_shape(b, m.shape)
 
-    if base_edge_guide:
+    if alpha_override is not None:
+        alpha = np.asarray(alpha_override, dtype=np.float32)
+        if alpha.ndim == 3:
+            alpha = alpha.max(axis=-1)
+        if alpha.size and float(alpha.max()) > 1.5:
+            alpha = alpha / 255.0
+        alpha = np.clip(_fit_shape(alpha, m.shape), 0.0, 1.0)
+    elif base_edge_guide:
         alpha = edge_aware_feather(m, np.asarray(base.convert("RGB"), dtype=_U8),
                                    ring_px=max(2, int(feather)))
     else:
@@ -385,3 +545,81 @@ def merge_hard(out: Image.Image, base: Image.Image, mask,
     res = np.rint(a.astype(np.float32) * al + b.astype(np.float32) * (1.0 - al)).astype(_U8)
     res[alpha == 0] = b[alpha == 0]  # alpha==0 严格逐像素等于 base
     return Image.fromarray(res, mode=mode)
+
+
+def heal_bright_seam(img: Image.Image, mask, band_px: int = 5,
+                     outer_px: int = 2, bright_thr: float = 14.0,
+                     sat_max: float = 0.32, strength: float = 0.85,
+                     min_lum: float = 205.0
+                     ) -> tuple[Image.Image, int]:
+    """沿选区边界清除「细亮线」——白/米白描边、未羽化的硬缝合线。
+
+    2026-12-09 新增（用户成品 13:40 实测）：条纹毛与长毛交界处有一条 1~3px 的
+    米白亮线，看起来像贴片没融进去。成因有两个，且都在边界窄带里：
+      ① 模型把选区轮廓当成描边画了出来（引导图只画了轮廓线）；
+      ② 边缘 alpha 归零时露出下层浅色（原鞋米白鞋面 / 邻组未覆盖区）。
+    这里只处理「边界窄带 + 明显比局部均值亮 + 低饱和」的像素，用邻近真实颜色
+    向内扩散覆盖；面料本体的高光（毛尖、皮革高光）不在这条窄带里，不会被抹掉。
+
+    返回 (新图, 命中像素数)；命中为 0 时原图原样返回。
+    """
+    m = _as_u8(mask) > 0
+    if not m.any():
+        return img, 0
+    h, w = m.shape
+    band_px = max(1, int(band_px))
+    # 腐蚀 band_px 得到「内侧」，边界带 = 外扩 outer_px − 内侧
+    inner = ~dilate_bool(~m, band_px)
+    band = dilate_bool(m, max(1, int(outer_px))) & ~inner
+    if not band.any():
+        return img, 0
+
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+    if arr.shape[:2] != (h, w):
+        img2 = img.convert("RGB").resize((w, h), Image.LANCZOS)
+        arr = np.asarray(img2, dtype=np.float32)
+    lum = arr.mean(axis=2)
+    # 局部参考亮度：大半径高斯模糊（细线的亮度会被平均掉，线本身仍显著偏高）
+    ref = np.asarray(
+        Image.fromarray(np.clip(lum, 0, 255).astype(_U8), mode="L")
+        .filter(ImageFilter.GaussianBlur(max(4, band_px * 3))),
+        dtype=np.float32)
+    mx = arr.max(axis=2)
+    mn = arr.min(axis=2)
+    sat = (mx - mn) / np.maximum(mx, 1.0)
+    hit = band & (lum > ref + float(bright_thr)) & (sat < float(sat_max)) \
+        & (lum >= float(min_lum))
+    n_hit = int(hit.sum())
+    if n_hit == 0:
+        return img, 0
+
+    # 向内扩散填充：只替换 hit 像素，值取「非 hit 邻居」的均值，迭代 band_px 轮。
+    out = arr.copy()
+    known = ~hit
+    need = hit.copy()
+    for _ in range(band_px + 1):
+        if not need.any():
+            break
+        acc = np.zeros_like(out)
+        cnt = np.zeros((h, w), dtype=np.float32)
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ys = slice(max(0, dy), h + min(0, dy))
+            xs = slice(max(0, dx), w + min(0, dx))
+            ys2 = slice(max(0, -dy), h - max(0, dy))
+            xs2 = slice(max(0, -dx), w - max(0, dx))
+            k = known[ys, xs]
+            acc[ys2, xs2] += out[ys, xs] * k[..., None]
+            cnt[ys2, xs2] += k
+        ok = need & (cnt > 0)
+        if not ok.any():
+            break
+        out[ok] = acc[ok] / cnt[ok][..., None]
+        known = known | ok
+        need = need & ~ok
+
+    blended = arr * (1.0 - float(strength)) + out * float(strength)
+    res = np.where(hit[..., None], blended, arr)
+    res = np.rint(np.clip(res, 0, 255)).astype(_U8)
+    if res.shape[:2] != np.asarray(img).shape[:2]:
+        return Image.fromarray(res, mode="RGB").resize(img.size, Image.LANCZOS), n_hit
+    return Image.fromarray(res, mode="RGB"), n_hit

@@ -1,0 +1,35 @@
+[
+ {
+  "arm": "2img_on",
+  "wall": 36.9,
+  "pipeline": "intent_two_image",
+  "mat_type": "knit",
+  "prompt_chars": 5618,
+  "rib_count": false,
+  "dense": false,
+  "low_pile": true,
+  "pile_not_knit": true
+ },
+ {
+  "arm": "2img_dense",
+  "wall": 37.8,
+  "pipeline": "intent_two_image",
+  "mat_type": "knit",
+  "prompt_chars": 5618,
+  "rib_count": false,
+  "dense": false,
+  "low_pile": true,
+  "pile_not_knit": true
+ },
+ {
+  "arm": "4img_off",
+  "wall": 40.2,
+  "pipeline": "weight_direct",
+  "mat_type": null,
+  "prompt_chars": 3801,
+  "rib_count": false,
+  "dense": false,
+  "low_pile": false,
+  "pile_not_knit": false
+ }
+]

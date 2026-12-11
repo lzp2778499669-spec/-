@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>新写法转默认 · 执行结果报告</title><style>
+:root{--ink:#1a1d21;--sub:#5c6470;--line:#e3e6ea;--bg:#fff;--accent:#0f6b5c;--warn:#b4553a;--soft:#f6f8f9}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f3;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);line-height:1.78}
+.page{max-width:880px;margin:36px auto 64px;background:var(--bg);padding:56px 64px 72px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 12px 40px rgba(0,0,0,.06);border-radius:4px}
+h1{font-size:30px;line-height:1.35;margin:0 0 6px;letter-spacing:-.3px}
+h1+ h2{font-size:16px;font-weight:500;color:var(--sub);margin:0 0 28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--accent)}
+h3{font-size:16.5px;margin:30px 0 10px;color:#14332e}
+p{margin:10px 0}
+strong{color:#0d3a33}
+hr.rule{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:12.8px;font-family:"SFMono-Regular",Consolas,monospace;color:#0b4f45}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:13.6px}
+th{background:#0f6b5c;color:#fff;font-weight:600;text-align:left;padding:9px 12px;border:1px solid #0d5b4e;white-space:nowrap}
+td{padding:9px 12px;border:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#fafbfb}
+blockquote{margin:12px 0;padding:10px 16px;background:var(--soft);border-left:3px solid #b9c4c1;color:#2c3338}
+blockquote p{margin:4px 0;font-size:14px;font-family:"SFMono-Regular",Consolas,monospace;line-height:1.6}
+ul,ol{margin:10px 0;padding-left:24px}
+li{margin:5px 0}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:24px 8px}}
+</style></head><body><main class="page"><h1>新写法转默认 · 执行结果报告</h1>
+<p>日期：2026-12-07　｜　执行依据：<code>报告_意图写法与三面料适配_20261207.md</code> 范围：默认开关切换 + 服务重启 + 单元测试 + 报告第七节全套 A/B 脚本</p>
+<hr class="rule">
+<h2>一、一句话结论</h2>
+<p>新写法已正式成为默认：不传任何开关时，毛绒/针织单组请求走 <code>intent_two_image</code>（2 图直连），皮革走意图模板的 4 图链路。后端、前端、测试断言三处同步，旧写法保留为显式回退。全套 83 项测试 + 5 个 A/B 脚本（共 12 次真实生图）全部通过。</p>
+<hr class="rule">
+<h2>二、改了什么</h2>
+<div class="tw"><table><thead><tr><th>位置</th><th>改动</th></tr></thead><tbody><tr><td><code>server.py</code></td><td>新增 <code>_intent_enabled(req)</code>：默认 <code>True</code>；<code>intent_prompt=false</code> 或 <code>prompt_style∈{engineer,engineering,legacy,old,compact}</code> 回退。原两处 <code>req.get("intent_prompt") is True</code> 判断统一改为调用它（2 图链路入口 + 面料 prompt 构建）。</td></tr><tr><td><code>web/index.html</code></td><td><code>#intentPrompt</code> 加 <code>checked</code>，文案改为「新写法（意图驱动，默认开启）」。</td></tr><tr><td><code>web/app.js</code></td><td><code>intentPromptEnabled()</code> 改为 `!el</td><td></td><td>el.checked !== false<code>，未勾选时显式传 </code>intent_prompt=false`。</td></tr><tr><td><code>tests/test_intent_prompt.py</code></td><td>第 [3] 组断言从「默认关、可开启」改为「默认开、可显式回退」，直接对 <code>_intent_enabled()</code> 做行为级校验。</td></tr><tr><td>注释</td><td><code>server.py</code> 里三处「默认关」说明同步更新。</td></tr></tbody></table></div>
+<p><strong>回退方式</strong>（任一即可）：请求带 <code>intent_prompt: false</code>，或 <code>prompt_style: "engineer"</code> / <code>"compact"</code>；毛绒/针织再补 <code>intent_two_image: false</code> 可回到原 4 图链路。</p>
+<hr class="rule">
+<h2>三、默认切换实测</h2>
+<p>请求里<strong>故意不传</strong> <code>intent_prompt</code>（模拟后端缺省路径）：</p>
+<p>``<code> wall 34.4s  ok True  pipeline intent_two_image </code>``</p>
+<p>产物：<code>reports/_default_on_check.png</code>。前端首页确认 <code>id="intentPrompt" type="checkbox" checked</code>。服务已用 Python 3.11 重启，<code>/api/health</code> 正常（<code>upstream=http://192.168.2.21:18087/...</code>），启动日志在 <code>_server_newdefault.log</code>。</p>
+<hr class="rule">
+<h2>四、单元测试</h2>
+<p>环境里没有 <code>pytest</code>，项目测试本身零依赖，改用直接导入模块并执行全部 <code>test_*</code> 函数 / <code>main()</code> 的轻量 runner：</p>
+<p>``<code> TOTAL passed=83 failed=0 </code>``</p>
+<p>其中 <code>tests/test_intent_prompt.py</code> <strong>36/36 PASS</strong>，<code>tests/test_intent_v3.py</code> 6/6，其余 41 项为覆盖/配色/蒙版/批次/接缝等既有回归。</p>
+<hr class="rule">
+<h2>五、A/B 脚本重跑（报告第七节全套）</h2>
+<p>旧产物已备份到 <code>reports/_bak_*_20261207_132605/</code>，执行日志：<code>_ab_full_verify_20261207_132605.log</code>。</p>
+<div class="tw"><table><thead><tr><th>脚本</th><th>臂 / 结果</th><th>产物</th></tr></thead><tbody><tr><td><code>intent_two_image_e2e_20261207.py</code></td><td>37.5s，<code>pipeline=intent_two_image</code>，prompt 2604 字符</td><td><code>reports/intent_two_image_e2e/final.png</code>、<code>raw.png</code></td></tr><tr><td><code>nuosmiq_fur_ab_20261207.py</code></td><td>grain 45.5s / pile 34.6s，均 2604 字符</td><td><code>reports/nuosmiq_fur_ab/compare.png</code></td></tr><tr><td><code>knit_intent_ab_20261207.py</code></td><td>2img_on 36.9s / 2img_dense 37.8s / 4img_off 40.2s；前两臂 <code>pipeline=intent_two_image mat=knit</code>，4img_off 为 <code>weight_direct</code></td><td><code>reports/knit_intent_ab/compare.png</code></td></tr><tr><td><code>lovart_intent_ab_20261207.py</code></td><td>engineer 42.7s（1790 字符）/ intent 36.7s（3193 字符）</td><td><code>reports/lovart_intent_ab/compare.png</code></td></tr><tr><td><code>model_diff_probe_20261207.py</code></td><td>intent 37.4s / minimal 32.2s / strands 36.5s，三臂全 ok</td><td><code>reports/model_diff_probe/compare.png</code></td></tr></tbody></table></div>
+<p><strong>5/5 脚本 EXIT=0，12 次真实生图全部成功，无失败臂。</strong></p>
+<hr class="rule">
+<h2>六、产物视觉核对</h2>
+<ul><li><strong>毛绒 2 图（<code>intent_two_image_e2e/final.png</code>）</strong>：银灰长毛有独立毛丝和毛丛暗缝，鞋头整片铺满；蓝鞋带、白后跟、深棕大底保住，无灰色描边。<strong>蓝魔术贴被画成灰毛</strong>——仍是报告第九节记录的「2 图无 mask 的代价」。</li><li><strong>针织（<code>knit_intent_ab/compare.png</code>）</strong>：2 图臂深色点状针脚柱与米白绒圈双色对比清晰，同色系 My Melody 刺绣存活；4 图臂纹理偏浅、对比弱。报告结论成立。</li><li><strong>皮革（<code>lovart_intent_ab/compare.png</code>）</strong>：engineer 与 intent 两臂都没有出现旧写法「鞋底/鞋带/内衬整体变黑、网布消失」的翻车；保护部件完好。</li><li><strong>NUOSMIQ（<code>nuosmiq_fur_ab/compare.png</code>）</strong>：鞋头铺满、横缝两侧有毛，蓝色装饰条与鞋带保住，无描边串色。</li></ul>
+<hr class="rule">
+<h2>六·补、必须记录的副作用</h2>
+<p>切默认后，<code>nuosmiq_fur_ab</code> 的 <strong>grain / pile 两臂同质化</strong>：脚本只传 <code>intent_prompt=true</code>，没传 <code>intent_two_image=false</code>，单组毛绒现在被自动路由到 2 图链路，两臂 prompt 都变成同一份 <code>INTENT_TWO_IMAGE_FUR_PROMPT</code>（2604 字符），<code>intent_fur_tpl</code> 开关（只作用于 4 图模板）随之失效。因此这轮 NUOSMIQ A/B 只能验证「2 图链路出图正常」，<strong>不能再用它对照 4 图 grain/pile 模板</strong>。需要复现旧对照时，给 payload 显式加 <code>intent_two_image: false</code>。</p>
+<p>同类注意：针织脚本的 <code>2img_dense</code> 臂因 <code>intent_knit_dense</code> 已废弃，与 <code>2img_on</code> 本就同 prompt，不是本轮才出现。</p>
+<hr class="rule">
+<h2>七、结论与下一步</h2>
+<ol><li>新写法转默认已完成且可安全使用；回退开关齐全，A/B 脚本已用备份保住旧产物。</li><li>若要继续追毛绒魔术贴被误改的问题，方向是接口侧拿到画布圈选能力（<code>edit_annotations</code>），或在 prompt 里再强化一次部件名点名——不是调回 4 图。</li><li>需要重跑 4 图对照的脚本（<code>nuosmiq_fur_ab</code>、<code>fur_intent_ab</code>）时，记得显式传 <code>intent_two_image: false</code>。</li></ol></main></body></html>

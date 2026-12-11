@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>面料分类 → 生成策略配置说明</title><style>
+:root{--ink:#1a1d21;--sub:#5c6470;--line:#e3e6ea;--bg:#fff;--accent:#0f6b5c;--warn:#b4553a;--soft:#f6f8f9}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f3;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);line-height:1.78}
+.page{max-width:880px;margin:36px auto 64px;background:var(--bg);padding:56px 64px 72px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 12px 40px rgba(0,0,0,.06);border-radius:4px}
+h1{font-size:30px;line-height:1.35;margin:0 0 6px;letter-spacing:-.3px}
+h1+ h2{font-size:16px;font-weight:500;color:var(--sub);margin:0 0 28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--accent)}
+h3{font-size:16.5px;margin:30px 0 10px;color:#14332e}
+p{margin:10px 0}
+strong{color:#0d3a33}
+hr.rule{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:12.8px;font-family:"SFMono-Regular",Consolas,monospace;color:#0b4f45}
+.tw{overflow-x:auto;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:13.6px}
+th{background:#0f6b5c;color:#fff;font-weight:600;text-align:left;padding:9px 12px;border:1px solid #0d5b4e;white-space:nowrap}
+td{padding:9px 12px;border:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#fafbfb}
+blockquote{margin:12px 0;padding:10px 16px;background:var(--soft);border-left:3px solid #b9c4c1;color:#2c3338}
+blockquote p{margin:4px 0;font-size:14px;font-family:"SFMono-Regular",Consolas,monospace;line-height:1.6}
+ul,ol{margin:10px 0;padding-left:24px}
+li{margin:5px 0}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:24px 8px}}
+</style></head><body><main class="page"><h1>面料分类 → 生成策略配置说明</h1>
+<p>日期：2026-12-07　｜　范围：<code>fabric_gen_policy.py</code> + <code>server.py</code> + 前端面料库弹窗</p>
+<hr class="rule">
+<h2>一、一句话结论</h2>
+<p>以前「哪类面料走 2 图、哪类走 4 图、跳不跳后处理」写死在 <code>server.py</code> 里，新增一类或上传新图只能改代码。现在做成了<strong>按分类可编辑的策略配置</strong>：前端面料库弹窗新增「分类生成策略」页签，可视化改每类的链路、模板、后处理、飞毛、preset，保存到 <code>material_kb/gen_policy.json</code>，<strong>改完立即生效、无需重启</strong>。识别仍沿用现有的 <code>type_from_name()</code>——新增面料图或用户上传图片只要名字/分类文字能识别，就自动套用对应策略。</p>
+<hr class="rule">
+<h2>二、怎么用（前端）</h2>
+<ol><li>打开 <code>http://127.0.0.1:8770/</code> →「面料库」按钮 → 顶部第二个页签「<strong>分类生成策略</strong>」。</li><li>每个分类一张卡片，可改：</li></ol>
+<ul><li><strong>生图链路</strong>：自动 / 2 图直连 / 4 图</li><li><strong>2图模板</strong>：自动 / 毛绒 / 针织</li><li><strong>4图模板</strong>：自动 / 意图·皮革 / 意图·毛绒</li><li><strong>飞毛像素</strong>：0–24</li><li><strong>跳过后处理</strong>、<strong>材质物理段</strong>：勾选开关</li></ul>
+<ol><li>点「保存策略」→ 立即生效；「恢复默认」回到出厂配置。</li><li>顶部「启用策略」总开关：关掉即回到硬编码行为（等价改造前）。</li></ol>
+<p>配置文件：<code>material_kb/gen_policy.json</code>（UTF-8，可直接编辑，前端保存即覆盖它）。</p>
+<hr class="rule">
+<h2>三、配置结构</h2>
+<p>主键是 <code>fabric_material.type_from_name()</code> 的细分类，外加 <code>default</code> 兜底：</p>
+<div class="tw"><table><thead><tr><th>分类键</th><th>中文</th><th>默认链路</th></tr></thead><tbody><tr><td><code>default</code></td><td>未识别 / 兜底</td><td>4 图</td></tr><tr><td><code>leather</code> / <code>suede</code> / <code>patent</code> / <code>pu</code> / <code>rubber</code></td><td>皮革 / 麂皮 / 漆皮 / 人造革 / 橡胶</td><td>4 图</td></tr><tr><td><code>mesh</code> / <code>canvas</code> / <code>denim</code></td><td>网布 / 帆布 / 牛仔</td><td>4 图</td></tr><tr><td><code>fur</code></td><td>毛绒 / 皮草</td><td><strong>2 图</strong>（毛绒模板）</td></tr><tr><td><code>knit</code></td><td>针织 / 纺织</td><td><strong>2 图</strong>（针织模板）</td></tr></tbody></table></div>
+<p>每类字段：<code>pipeline</code>、<code>two_image_template</code>、<code>four_image_template</code>、<code>skip_postprocess</code>、<code>flyaway_px</code>、<code>material_block</code>、<code>preset_override</code>、<code>note</code>。</p>
+<p><strong>默认值与改造前逐项等价</strong>，所以这次改造本身零行为变化。</p>
+<hr class="rule">
+<h2>四、识别与优先级</h2>
+<ul><li><strong>识别</strong>：沿用 <code>type_from_name(mat_name, mat_category)</code>。系统面料库条目带 <code>category</code>，用户上传图靠文件名——例如「黑色网眼.jpg」能识别成 <code>mesh</code>；识别不出落 <code>default</code>。</li><li><strong>显式覆盖</strong>：前端 <code>groupPayload</code> 新增 <code>mat_class</code> 字段；若调用方显式给出，优先用它匹配策略。</li><li><strong>优先级（高→低）</strong>：请求 <code>req</code> 显式参数（如 <code>intent_two_image</code>、<code>intent_flyaway_px</code>） &gt; 分类策略 &gt; 内置硬编码默认。这样 A/B 脚本里显式传的参数仍然说了算。</li></ul>
+<hr class="rule">
+<h2>五、改了哪些文件</h2>
+<div class="tw"><table><thead><tr><th>文件</th><th>改动</th></tr></thead><tbody><tr><td><code>fabric_gen_policy.py</code></td><td>新增。策略加载/保存/校验/解析，零外部依赖。</td></tr><tr><td><code>material_kb/gen_policy.json</code></td><td>新增。默认策略配置（11 个分类键）。</td></tr><tr><td><code>tests/test_fabric_gen_policy.py</code></td><td>新增。27 项断言。</td></tr><tr><td><code>server.py</code></td><td>接入策略：2图/4图入口、2图模板、4图模板、飞毛、material_block、后处理跳过、preset 覆盖；新增 <code>GET/POST /api/gen_policy</code>（POST 支持 <code>reset:true</code>）。</td></tr><tr><td><code>web/index.html</code></td><td>面料库弹窗加「分类生成策略」页签与容器。</td></tr><tr><td><code>web/app.js</code></td><td>策略面板渲染/保存/重置；<code>groupPayload</code> 透传 <code>mat_class</code>；页签切换互斥显示。</td></tr><tr><td><code>web/style.css</code></td><td>策略面板样式。</td></tr></tbody></table></div>
+<hr class="rule">
+<h2>六、验证结果</h2>
+<div class="tw"><table><thead><tr><th>项</th><th>结果</th></tr></thead><tbody><tr><td>全套测试</td><td><strong>89/89 PASS</strong>（原 83 + 新增策略 27 中的函数级计数）</td></tr><tr><td>策略专项</td><td>27/27 PASS（默认等价、识别、改策略生效、校验、持久化）</td></tr><tr><td>API</td><td><code>GET /api/gen_policy</code> 正常返回 11 类；<code>POST</code> 保存/读回一致；非法配置 400 拦截</td></tr><tr><td>端到端实测</td><td>把 <code>leather</code> 策略临时改成 <code>two_image</code> → 同一皮革请求从 <code>weight_direct</code> 变为 <code>intent_two_image</code>（41s 出图成功）；恢复默认后回到 4 图</td></tr><tr><td>服务</td><td>已重启，<code>/api/health</code> 正常</td></tr></tbody></table></div>
+<hr class="rule">
+<h2>七、注意</h2>
+<ol><li>策略只影响<strong>面料填充</strong>链路；色系替换、图案替换各有专用链路，不受影响。</li><li><code>preset_override</code> 作用于本地渲染参数（warp/mirror/spec/gloss/relief/ao/strand 等），意图模式下多数后处理本就跳过，改它主要影响预览与非意图链路。</li><li>多组（一组以上）面料仍走原有串行/4 图链路，<code>pipeline</code> 策略只对单组生效——与改造前一致。</li><li>上传图识别不出时落 <code>default</code>（4 图）；如需特定策略，可在文件名里带材质语义词（如「银灰长毛皮草.jpg」→ fur）。</li></ol></main></body></html>
